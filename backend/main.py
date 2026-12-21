@@ -299,16 +299,3 @@ app.mount("/assets", StaticFiles(directory=FRONTEND_DIR), name="assets")
 @app.get("/")
 def index():
     return FileResponse(FRONTEND_DIR / "index.html", headers={"Cache-Control": "no-cache"})
-
-
-@app.get("/sw.js")
-def service_worker():
-    # scope radice: serve l'header Service-Worker-Allowed
-    return FileResponse(FRONTEND_DIR / "sw.js", media_type="application/javascript",
-                        headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"})
-
-
-@app.get("/manifest.webmanifest")
-def manifest():
-    return FileResponse(FRONTEND_DIR / "manifest.webmanifest",
-                        media_type="application/manifest+json")

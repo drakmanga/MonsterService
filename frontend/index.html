@@ -8,7 +8,6 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
 <link rel="apple-touch-icon" href="/assets/favicon-180.png">
 <meta name="theme-color" content="#060806">
-<link rel="manifest" href="/manifest.webmanifest">
 <style>
   :root{
     --neon:#a6ff00; --neon-dim:#5c9400;
@@ -873,14 +872,18 @@ if(window.visualViewport){
 }
 schedulePinNav();
 
-// ---------- PWA: service worker + stato rete ----------
-if("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")){
-  window.addEventListener("load", ()=>{
-    navigator.serviceWorker.register("/sw.js").catch(e=>console.warn("Service worker non registrato:", e));
-  });
+// ---------- PWA rimossa: pulizia di service worker e cache delle versioni precedenti ----------
+// Senza questo, il service worker gia' installato sul telefono resterebbe attivo.
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.getRegistrations()
+    .then(rs => Promise.all(rs.map(r => r.unregister())))
+    .catch(()=>{});
 }
-window.addEventListener("offline", ()=>toast("Sei offline: collezione in sola lettura"));
-window.addEventListener("online", ()=>toast("Di nuovo online"));
+if(window.caches){
+  caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))).catch(()=>{});
+}
+
+schedulePinNav();
 
 checkCert();
 loadCans();
