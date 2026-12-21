@@ -426,6 +426,8 @@ async function removeCan(id){
 
 // ---------- VISTE / RICERCA ----------
 function switchView(v){
+  // niente tastiera automatica: togli il focus da qualsiasi campo prima di cambiare vista
+  if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
   document.querySelectorAll(".view").forEach(el=>el.classList.remove("active"));
   document.getElementById("view-"+v).classList.add("active");
   document.getElementById("navCollection").classList.toggle("active", v==="collection");
@@ -721,7 +723,6 @@ async function processScannedCode(){
       openForm();
       document.getElementById("fBarcode").value = code;
       toast("Barcode non in collezione: aggiungila!");
-      document.getElementById("fName").focus();
       lookupBarcode(code);
     }else{
       toast("Errore: " + err.message);
