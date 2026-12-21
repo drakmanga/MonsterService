@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>MONSTER VAULT</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
@@ -16,19 +16,22 @@
     --font:"Arial Black","Arial Bold",Impact,"Helvetica Neue",sans-serif;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
-  html,body{margin:0; padding:0}
+  html,body{margin:0; padding:0; height:100%; overflow:hidden}
   body{
     color:var(--text); font-family:var(--font);
     background:
       repeating-linear-gradient(45deg, rgba(166,255,0,.025) 0 2px, transparent 2px 5px),
       repeating-linear-gradient(-45deg, rgba(255,255,255,.02) 0 2px, transparent 2px 5px),
       var(--bg);
-    padding-bottom:100px; min-height:100vh;
+    display:flex; flex-direction:column;
+    height:100vh; height:100dvh; /* shell d'app: solo l'area centrale scrolla, nav sempre in basso */
   }
+  /* area scrollabile: header e nav restano fermi, con la tastiera aperta scrolla solo questo */
+  main#main{flex:1 1 auto; min-height:0; overflow-y:auto; width:100%; -webkit-overflow-scrolling:touch}
 
   /* ---------- HEADER ---------- */
   header{display:flex; align-items:center; gap:12px; padding:18px max(16px, calc((100% - 1100px)/2)) 14px;
-    border-bottom:2px solid var(--neon); position:sticky; top:0; z-index:5;
+    border-bottom:2px solid var(--neon); position:relative; z-index:5; flex:none;
     background:linear-gradient(180deg, rgba(6,8,6,.97) 80%, rgba(6,8,6,.85));}
   header .claw{width:44px; height:44px; flex:none; filter:drop-shadow(0 0 6px rgba(166,255,0,.6))}
   .title{font-size:22px; font-style:italic; font-weight:900; letter-spacing:1px; line-height:1; transform:skewX(-10deg)}
@@ -38,7 +41,7 @@
   .stats b{display:block; font-size:24px; color:var(--neon); font-style:italic; text-shadow:0 0 10px rgba(166,255,0,.5)}
 
   /* ---------- SEARCH ---------- */
-  .searchbar{display:flex; gap:8px; padding:14px 16px 6px; position:sticky; top:77px; z-index:5;
+  .searchbar{display:flex; gap:8px; padding:14px 16px 6px; position:sticky; top:0; z-index:5;
     max-width:1100px; margin:0 auto;
     background:linear-gradient(180deg, var(--bg) 85%, transparent)}
   .searchbar input{flex:1; background:var(--card); border:1px solid var(--line); border-left:3px solid var(--neon-dim);
@@ -72,8 +75,8 @@
     transform:skewX(-20deg); box-shadow:8px 0 0 rgba(166,255,0,.35), 16px 0 0 rgba(166,255,0,.15)}
   .empty{grid-column:1/-1; text-align:center; color:var(--muted); padding:50px 20px; font-size:13px; font-style:italic; line-height:2}
 
-  /* ---------- BOTTOM NAV ---------- */
-  nav{position:fixed; bottom:0; left:0; right:0; z-index:10; display:flex; align-items:stretch;
+  /* ---------- BOTTOM NAV (nel flux del layout: mai a meta' schermo) ---------- */
+  nav{position:relative; z-index:10; display:flex; align-items:stretch; flex:none;
     background:rgba(10,13,10,.97); border-top:2px solid var(--neon); padding-bottom:env(safe-area-inset-bottom)}
   nav button{flex:1; background:none; border:none; color:var(--muted); padding:14px 0 12px; cursor:pointer;
     font-family:var(--font); font-size:11px; font-style:italic; letter-spacing:2px; text-transform:uppercase;
@@ -176,7 +179,7 @@
 
   /* ---------- DESKTOP: nav flottante e dettaglio come finestra centrata ---------- */
   @media(min-width:800px){
-    nav{left:50%; right:auto; transform:translateX(-50%); bottom:14px; width:min(520px,96vw);
+    nav{align-self:center; width:min(520px,96vw); margin:0 auto 14px;
       border:2px solid var(--neon); border-radius:18px; overflow:hidden;
       box-shadow:0 8px 30px rgba(0,0,0,.6)}
     .sheet{left:50%; right:auto; top:50%; bottom:auto; width:min(560px,92vw); max-height:86vh;
@@ -199,6 +202,7 @@
 </header>
 
 <!-- VISTA COLLEZIONE -->
+<main id="main">
 <div class="view active" id="view-collection">
   <div class="searchbar">
     <input type="text" id="search" placeholder=" Cerca le tue Monster…">
@@ -247,6 +251,7 @@
     </div>
   </form>
 </div>
+</main>
 
 <nav>
   <button class="active" id="navCollection" onclick="switchView('collection')"><span class="ico">🗄️</span>Collezione</button>
@@ -431,7 +436,7 @@ function switchView(v){
   document.querySelectorAll(".view").forEach(el=>el.classList.remove("active"));
   document.getElementById("view-"+v).classList.add("active");
   document.getElementById("navCollection").classList.toggle("active", v==="collection");
-  window.scrollTo(0,0);
+  document.getElementById("main").scrollTo(0,0);
 }
 document.getElementById("search").addEventListener("input", e=>{ query=e.target.value.toLowerCase().trim(); render(); });
 
