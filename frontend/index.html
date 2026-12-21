@@ -5,50 +5,612 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MONSTER VAULT</title>
 <style>
-  :root{ --neon:#a6ff00; --bg:#060806; --card:#0d110d; --line:#22301f; --text:#f2f5ee; --muted:#7d8a7d;
-         --font:"Arial Black","Arial Bold",Impact,"Helvetica Neue",sans-serif; }
-  *{box-sizing:border-box}
-  body{margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center;
-    gap:22px; color:var(--text); font-family:var(--font); text-align:center; padding:24px;
+  :root{
+    --neon:#a6ff00; --neon-dim:#5c9400;
+    --bg:#060806; --card:#0d110d; --card2:#121812; --line:#22301f;
+    --text:#f2f5ee; --muted:#7d8a7d; --red:#ff4d4d;
+    --font:"Arial Black","Arial Bold",Impact,"Helvetica Neue",sans-serif;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; padding:0}
+  body{
+    color:var(--text); font-family:var(--font);
     background:
       repeating-linear-gradient(45deg, rgba(166,255,0,.025) 0 2px, transparent 2px 5px),
       repeating-linear-gradient(-45deg, rgba(255,255,255,.02) 0 2px, transparent 2px 5px),
-      var(--bg);}
-  .claw{width:74px; height:74px; filter:drop-shadow(0 0 10px rgba(166,255,0,.6))}
-  h1{font-size:30px; font-style:italic; letter-spacing:1px; margin:0; transform:skewX(-10deg)}
-  h1 span{color:var(--neon); text-shadow:0 0 14px rgba(166,255,0,.55)}
-  .sub{color:var(--muted); font-size:11px; letter-spacing:4px; text-transform:uppercase}
-  .status{border:1px solid var(--line); border-left:3px solid var(--neon); background:var(--card);
-    padding:14px 22px; font-size:13px; font-style:italic; letter-spacing:1px; min-width:260px}
-  .status b{color:var(--neon)}
-  .status.err b{color:#ff4d4d}
-  .note{font-family:-apple-system,"Segoe UI",Roboto,sans-serif; font-weight:500; color:var(--muted);
-    font-size:13px; max-width:420px; line-height:1.7}
+      var(--bg);
+    padding-bottom:100px; min-height:100vh;
+  }
+
+  /* ---------- HEADER ---------- */
+  header{display:flex; align-items:center; gap:12px; padding:18px 16px 14px;
+    border-bottom:2px solid var(--neon); position:sticky; top:0; z-index:5;
+    background:linear-gradient(180deg, rgba(6,8,6,.97) 80%, rgba(6,8,6,.85));}
+  header .claw{width:44px; height:44px; flex:none; filter:drop-shadow(0 0 6px rgba(166,255,0,.6))}
+  .title{font-size:22px; font-style:italic; font-weight:900; letter-spacing:1px; line-height:1; transform:skewX(-10deg)}
+  .title span{color:var(--neon); text-shadow:0 0 14px rgba(166,255,0,.55)}
+  .title small{display:block; font-size:9px; color:var(--muted); letter-spacing:4px; margin-top:4px; font-style:normal; transform:skewX(10deg)}
+  .stats{margin-left:auto; text-align:right; font-size:10px; color:var(--muted); letter-spacing:2px}
+  .stats b{display:block; font-size:24px; color:var(--neon); font-style:italic; text-shadow:0 0 10px rgba(166,255,0,.5)}
+
+  /* ---------- SEARCH ---------- */
+  .searchbar{display:flex; gap:8px; padding:14px 16px 6px; position:sticky; top:77px; z-index:5;
+    background:linear-gradient(180deg, var(--bg) 85%, transparent)}
+  .searchbar input{flex:1; background:var(--card); border:1px solid var(--line); border-left:3px solid var(--neon-dim);
+    color:var(--text); padding:13px 14px; font-size:15px; font-family:var(--font); font-style:italic;
+    outline:none; clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
+  .searchbar input:focus{border-color:var(--neon); box-shadow:0 0 12px rgba(166,255,0,.25)}
+  .searchbar input::placeholder{color:var(--muted); font-style:italic; text-transform:uppercase; font-size:12px; letter-spacing:1px}
+  .scan-btn{background:var(--neon); color:#060806; border:none; width:52px; font-size:22px; cursor:pointer;
+    clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
+    filter:drop-shadow(0 0 8px rgba(166,255,0,.4))}
+  .scan-btn:active{transform:scale(.94)}
+
+  /* ---------- GRID ---------- */
+  .grid{display:grid; grid-template-columns:repeat(2,1fr); gap:12px; padding:14px 16px}
+  .card{background:var(--card); border:1px solid var(--line); cursor:pointer; position:relative;
+    clip-path:polygon(0 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%);
+    transition:transform .1s}
+  .card:active{transform:scale(.97)}
+  .card .photo{aspect-ratio:4/4.6; background:
+      repeating-linear-gradient(45deg, rgba(166,255,0,.03) 0 2px, transparent 2px 6px), #0a0d0a;
+    display:flex; align-items:center; justify-content:center; overflow:hidden; position:relative}
+  .card .photo img{width:100%; height:100%; object-fit:cover}
+  .card .photo .ph{text-align:center; color:var(--muted); font-size:26px}
+  .card .photo .ph span{display:block; font-size:9px; letter-spacing:3px; margin-top:6px}
+  .card .photo .ph svg{width:44px; height:44px; opacity:.25}
+  .card .info{padding:10px 12px 14px; border-top:2px solid var(--neon-dim)}
+  .card .name{font-size:13px; font-style:italic; text-transform:uppercase; line-height:1.25; letter-spacing:.5px}
+  .card .line{font-size:9px; color:var(--neon); letter-spacing:3px; margin-top:5px}
+  .card .slash{position:absolute; top:0; right:14px; width:4px; height:26px; background:var(--neon);
+    transform:skewX(-20deg); box-shadow:8px 0 0 rgba(166,255,0,.35), 16px 0 0 rgba(166,255,0,.15)}
+  .empty{grid-column:1/-1; text-align:center; color:var(--muted); padding:50px 20px; font-size:13px; font-style:italic; line-height:2}
+
+  /* ---------- BOTTOM NAV ---------- */
+  nav{position:fixed; bottom:0; left:0; right:0; z-index:10; display:flex; align-items:stretch;
+    background:rgba(10,13,10,.97); border-top:2px solid var(--neon); padding-bottom:env(safe-area-inset-bottom)}
+  nav button{flex:1; background:none; border:none; color:var(--muted); padding:14px 0 12px; cursor:pointer;
+    font-family:var(--font); font-size:11px; font-style:italic; letter-spacing:2px; text-transform:uppercase;
+    display:flex; flex-direction:column; align-items:center; gap:5px}
+  nav button .ico{font-size:20px; font-style:normal}
+  nav button.active{color:var(--neon); text-shadow:0 0 10px rgba(166,255,0,.5)}
+  nav .add-btn{flex:none; width:76px; background:var(--neon); color:#060806; font-size:30px;
+    clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);
+    margin:0 6px; filter:drop-shadow(0 0 10px rgba(166,255,0,.45))}
+  nav .add-btn:active{transform:scale(.94)}
+
+  /* ---------- SHEET ---------- */
+  .overlay{position:fixed; inset:0; background:rgba(0,0,0,.75); z-index:20; display:none}
+  .overlay.open{display:block}
+  .sheet{position:fixed; left:0; right:0; bottom:0; max-height:92vh; overflow-y:auto; z-index:30;
+    background:var(--card2); border-top:3px solid var(--neon); padding:18px 20px 34px;
+    transform:translateY(105%); transition:transform .25s ease;
+    clip-path:polygon(0 18px,18px 0,100% 0,100% 100%,0 100%)}
+  .sheet.open{transform:translateY(0)}
+  .sheet .photo-hero{width:100%; max-height:38vh; object-fit:contain; background:#0a0d0a; border:1px solid var(--line)}
+  .sheet .ph-hero{width:100%; height:200px; display:flex; flex-direction:column; gap:10px; align-items:center;
+    justify-content:center; background:#0a0d0a; border:1px dashed var(--line); color:var(--muted); font-size:12px; letter-spacing:2px}
+  .sheet h2{font-size:24px; font-style:italic; text-transform:uppercase; margin:16px 0 4px; transform:skewX(-8deg); line-height:1.15}
+  .sheet .sub{color:var(--neon); font-size:11px; letter-spacing:4px; text-transform:uppercase}
+  .sheet p.desc{font-family:-apple-system,"Segoe UI",Roboto,sans-serif; font-weight:500; color:var(--text);
+    font-size:14px; line-height:1.65; margin:14px 0}
+  .meta{display:flex; gap:10px; flex-wrap:wrap; margin:14px 0}
+  .meta .tag{background:var(--card); border:1px solid var(--line); border-left:3px solid var(--neon);
+    padding:8px 12px; font-size:9px; color:var(--muted); letter-spacing:2px; text-transform:uppercase}
+  .meta .tag b{display:block; color:var(--text); font-size:14px; margin-top:4px; letter-spacing:1px; font-family:ui-monospace,Menlo,monospace}
+  .row{display:flex; gap:10px; margin-top:14px}
+  .btn{flex:1; padding:15px; border:none; cursor:pointer; font-family:var(--font); font-size:13px;
+    font-style:italic; font-weight:900; letter-spacing:1px; text-transform:uppercase;
+    clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+  .btn.primary{background:var(--neon); color:#060806; filter:drop-shadow(0 0 8px rgba(166,255,0,.35))}
+  .btn.ghost{background:var(--card); color:var(--text); border:1px solid var(--line)}
+  .btn.danger{background:transparent; color:var(--red); border:1px solid var(--red); flex:0 0 64px}
+
+  /* ---------- FORM ---------- */
+  form{padding:6px 16px}
+  form h2{font-size:22px; font-style:italic; text-transform:uppercase; transform:skewX(-8deg); margin:14px 0 4px}
+  form label{display:block; font-size:10px; color:var(--neon); letter-spacing:3px; margin:18px 0 7px; text-transform:uppercase; font-style:italic}
+  form input[type=text], form textarea, form select{width:100%; background:var(--card); border:1px solid var(--line);
+    border-left:3px solid var(--neon-dim); color:var(--text); padding:13px 14px; font-size:15px; outline:none;
+    font-family:-apple-system,"Segoe UI",Roboto,sans-serif; font-weight:600; border-radius:0;
+    clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
+  form input:focus, form textarea:focus{border-color:var(--neon)}
+  form textarea{min-height:84px; resize:vertical}
+  .photo-drop{border:2px dashed var(--neon-dim); background:var(--card); padding:30px 16px; text-align:center;
+    color:var(--muted); cursor:pointer; font-size:13px; font-style:italic; letter-spacing:1px}
+  .photo-drop b{color:var(--neon); font-size:30px; display:block; margin-bottom:8px}
+  .photo-drop img{max-width:100%; max-height:220px; margin-top:12px; border:2px solid var(--neon)}
+  .barcode-row{display:flex; gap:8px}
+  .barcode-row input{flex:1; font-family:ui-monospace,Menlo,monospace !important}
+
+  /* ---------- SCANNER ---------- */
+  #scanner{position:fixed; inset:0; background:#000; z-index:40; display:none; flex-direction:column;
+    align-items:center; justify-content:center; gap:18px; padding:24px; text-align:center}
+  #scanner.open{display:flex}
+  #camVideo{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.85}
+  .scan-ui{position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; gap:18px; width:100%}
+  .scan-frame{width:min(80vw,320px); height:130px; position:relative}
+  .scan-frame i{position:absolute; width:34px; height:34px; border:4px solid var(--neon); filter:drop-shadow(0 0 6px rgba(166,255,0,.8))}
+  .scan-frame i:nth-child(1){top:0; left:0; border-right:none; border-bottom:none}
+  .scan-frame i:nth-child(2){top:0; right:0; border-left:none; border-bottom:none}
+  .scan-frame i:nth-child(3){bottom:0; left:0; border-right:none; border-top:none}
+  .scan-frame i:nth-child(4){bottom:0; right:0; border-left:none; border-top:none}
+  .laser{position:absolute; left:6px; right:6px; height:2px; background:var(--neon);
+    box-shadow:0 0 12px var(--neon); animation:laser 2.2s ease-in-out infinite}
+  @keyframes laser{0%,100%{top:8px} 50%{top:calc(100% - 10px)}}
+  .scan-frame.hit i{border-color:#fff}
+  #scanStatus{position:relative; z-index:2; color:var(--neon); font-style:italic; font-size:14px;
+    letter-spacing:2px; text-transform:uppercase; text-shadow:0 2px 8px #000; max-width:340px; line-height:1.7}
+  #scanStatus small{display:block; color:#ccc; font-family:-apple-system,"Segoe UI",Roboto,sans-serif;
+    font-style:normal; font-weight:500; font-size:12px; letter-spacing:0; text-transform:none; margin-top:8px}
+  #scanner .row{position:relative; z-index:2; width:100%; max-width:340px; flex-wrap:wrap}
+
+  /* ---------- TOAST ---------- */
+  #toast{position:fixed; left:50%; bottom:110px; transform:translateX(-50%) translateY(20px); z-index:50;
+    background:var(--neon); color:#060806; padding:12px 20px; font-size:12px; font-style:italic; font-weight:900;
+    letter-spacing:1px; text-transform:uppercase; opacity:0; transition:all .25s; pointer-events:none; max-width:90vw; text-align:center;
+    clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+  #toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+
+  .view{display:none}
+  .view.active{display:block}
 </style>
 </head>
 <body>
+
+<header>
   <svg class="claw" viewBox="0 0 100 100">
     <path d="M22 8 L40 8 L30 92 L12 92 Z M44 8 L62 8 L52 92 L34 92 Z M66 8 L84 8 L74 92 L56 92 Z" fill="#a6ff00"/>
   </svg>
-  <h1>MONSTER<br><span>VAULT</span></h1>
-  <div class="sub">Fase 1 · scheletro del servizio</div>
-  <div class="status" id="status">Verifica connessione API…</div>
-  <p class="note">
-    Il backend FastAPI gira e risponde. Da qui si costruisce l'app vera:
-    API per le lattine, upload foto, e il frontend definitivo (il mockup validato
-    sul telefono è in <b>docs/mockup-v2.html</b>). Roadmap in <b>docs/ROADMAP.md</b>.
-  </p>
+  <div class="title">MONSTER<br><span>VAULT</span><small>COLLECTION</small></div>
+  <div class="stats"><b id="statCount">0</b>LATTINE</div>
+  <button onclick="debugInfo()" title="Diagnosi" style="background:var(--card);color:var(--neon);border:1px solid var(--line);border-radius:8px;width:34px;height:34px;font-size:16px;cursor:pointer;flex:none">🔧</button>
+</header>
+
+<!-- VISTA COLLEZIONE -->
+<div class="view active" id="view-collection">
+  <div class="searchbar">
+    <input type="text" id="search" placeholder=" Cerca le tue Monster…">
+    <button class="scan-btn" onclick="openScanner()">📷</button>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<!-- VISTA FORM (aggiunta e modifica) -->
+<div class="view" id="view-add">
+  <form id="canForm" onsubmit="saveCan(event)">
+    <h2 id="formTitle">Nuova lattina</h2>
+
+    <label>Foto</label>
+    <div class="photo-drop" onclick="document.getElementById('photo').click()">
+      <b>📸</b><span id="photoDropLabel">TOCCA PER SCATTARE / SCEGLIERE LA FOTO</span>
+      <input type="file" id="photo" accept="image/*" capture="environment" style="display:none" onchange="onPhotoSelected(this)">
+      <div id="photoPreview"></div>
+    </div>
+
+    <label>Nome *</label>
+    <input type="text" id="fName" placeholder="Es. Ultra Watermelon" required>
+
+    <label>Linea</label>
+    <select id="fLine">
+      <option>Core</option><option>Ultra</option><option>Java</option>
+      <option>Juice</option><option>Import</option><option>Altra</option>
+    </select>
+
+    <label>Descrizione</label>
+    <textarea id="fDesc" placeholder="Gusto, note, dove l'hai trovata…"></textarea>
+
+    <label>Codice a barre</label>
+    <div class="barcode-row">
+      <input type="text" id="fBarcode" placeholder="Scansiona o scrivi l'EAN" inputmode="numeric">
+      <button type="button" class="scan-btn" onclick="openScanner()">📷</button>
+    </div>
+
+    <div class="row">
+      <button class="btn primary" type="submit" id="submitBtn">Aggiungi alla collezione</button>
+      <button class="btn ghost" type="button" id="cancelBtn" style="display:none" onclick="cancelEdit()">Annulla</button>
+    </div>
+  </form>
+</div>
+
+<nav>
+  <button class="active" id="navCollection" onclick="switchView('collection')"><span class="ico">🗄️</span>Collezione</button>
+  <button class="add-btn" onclick="openForm()">+</button>
+  <button onclick="openScanner()"><span class="ico">📷</span>Scan</button>
+</nav>
+
+<!-- SHEET DETTAGLIO -->
+<div class="overlay" id="overlay" onclick="closeSheet()"></div>
+<div class="sheet" id="sheet"><div id="sheetContent"></div></div>
+
+<!-- SCANNER -->
+<div id="scanner">
+  <video id="camVideo" autoplay muted playsinline></video>
+  <div class="scan-ui">
+    <div class="scan-frame" id="scanFrame"><i></i><i></i><i></i><i></i><div class="laser"></div></div>
+    <div id="scanStatus">Inquadra il barcode
+      <small id="scanHint">La lettura avviene in automatico con la fotocamera.</small>
+    </div>
+    <div class="row">
+      <button class="btn primary" id="confirmBtn" style="display:none" onclick="confirmScan()">✅ Usa questo codice</button>
+      <button class="btn ghost" id="manualBtn" style="display:none" onclick="manualBarcode()">Inserisci a mano</button>
+      <button class="btn ghost" id="testCamBtn" onclick="testCamera()">🔧 Test camera</button>
+      <button class="btn danger" style="flex:1" onclick="closeScanner()">Chiudi</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="/assets/zxing.min.js"></script>
 <script>
-fetch("/api/health")
-  .then(r => r.json())
-  .then(d => {
-    document.getElementById("status").innerHTML = "API <b>CONNESSA</b> · " + d.service + " · " + d.status;
-  })
-  .catch(() => {
-    const el = document.getElementById("status");
-    el.classList.add("err");
-    el.innerHTML = "API <b>NON RAGGIUNGIBILE</b>";
-  });
+// ---------- DIAGNOSI (cattura errori e info ambiente) ----------
+window.__errs = [];
+function __showErr(msg){
+  window.__errs.push(msg);
+  let b = document.getElementById("errBanner");
+  if(!b){
+    b = document.createElement("div");
+    b.id = "errBanner";
+    b.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:99;background:#ff4d4d;color:#fff;padding:10px 14px;font:12px/1.5 monospace;white-space:pre-wrap";
+    document.body.appendChild(b);
+  }
+  b.textContent = "⚠️ " + window.__errs.join("\n⚠️ ");
+}
+window.addEventListener("error", e=> __showErr((e.message || "errore") + " (riga " + e.lineno + ")"));
+window.addEventListener("unhandledrejection", e=> __showErr("promise: " + ((e.reason && (e.reason.name || e.reason.message)) || e.reason)));
+
+function debugInfo(){
+  const lines = [
+    "=== DIAGNOSI MONSTER VAULT ===",
+    "Browser: " + navigator.userAgent,
+    "Pagina: " + location.protocol + "//" + location.host,
+    "JavaScript principale: " + (typeof loadCans === "function" ? "OK, eseguito" : "NON eseguito"),
+    "Lattine in memoria: " + cans.length,
+    "mediaDevices/getUserMedia: " + !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
+    "BarcodeDetector nativo: " + ("BarcodeDetector" in window),
+    "Libreria ZXing: " + (typeof ZXing !== "undefined" ? "presente" : "ASSENTE"),
+    "Errori catturati: " + (window.__errs.length ? "\n- " + window.__errs.join("\n- ") : "nessuno")
+  ];
+  let box = document.getElementById("debugBox");
+  if(!box){
+    box = document.createElement("div");
+    box.id = "debugBox";
+    box.style.cssText = "position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.93);color:#a6ff00;padding:24px;font:12px/1.7 monospace;white-space:pre-wrap;overflow:auto";
+    document.body.appendChild(box);
+  }
+  box.textContent = lines.join("\n") + "\n\n(tocca qui per chiudere)";
+  box.style.display = "block";
+  box.onclick = ()=>{ box.style.display = "none"; };
+}
+
+// ---------- STATO ----------
+let cans = [];
+let query = "";
+let editingId = null;
+let photoFile = null;
+let scanStream = null, scanTimer = null, zxReader = null, scanBusy = false, pendingCode = null;
+
+const CLAW_SVG = '<svg viewBox="0 0 100 100"><path d="M22 8 L40 8 L30 92 L12 92 Z M44 8 L62 8 L52 92 L34 92 Z M66 8 L84 8 L74 92 L56 92 Z" fill="#a6ff00"/></svg>';
+
+// ---------- API ----------
+async function api(path, opts){
+  const r = await fetch(path, opts);
+  if(!r.ok){
+    let detail = "Errore " + r.status;
+    try{ detail = (await r.json()).detail || detail; }catch(e){}
+    const err = new Error(detail);
+    err.status = r.status;
+    throw err;
+  }
+  return r.json();
+}
+
+async function loadCans(){
+  try{
+    cans = await api("/api/cans");
+    render();
+  }catch(e){
+    toast("Errore caricamento: " + e.message);
+  }
+}
+
+// ---------- UTILITY ----------
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
+
+let toastTimer = null;
+function toast(msg){
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove("show"), 2600);
+}
+
+function photoHTML(c){
+  if(c.photo_url) return `<img src="${esc(c.photo_url)}" alt="">`;
+  return `<div class="ph">${CLAW_SVG}<span>LA TUA FOTO QUI</span></div>`;
+}
+
+// ---------- RENDER GRIGLIA ----------
+function render(){
+  const grid = document.getElementById("grid");
+  const list = cans.filter(c=>
+    !query || (c.name+" "+c.line+" "+(c.description||"")+" "+(c.barcode||"")).toLowerCase().includes(query)
+  );
+  document.getElementById("statCount").textContent = cans.length;
+  grid.innerHTML = list.length ? list.map(c=>`
+    <div class="card" onclick="openDetail(${c.id})">
+      <div class="slash"></div>
+      <div class="photo">${photoHTML(c)}</div>
+      <div class="info">
+        <div class="name">${esc(c.name)}</div>
+        <div class="line">${esc(c.line)}</div>
+      </div>
+    </div>`).join("")
+    : `<div class="empty">${cans.length ? "NESSUNA LATTINA TROVATA.<br>prova un'altra ricerca" : "COLLEZIONE VUOTA.<br>📷 scansiona un barcode o aggiungi la prima lattina con il tasto +"}</div>`;
+}
+
+// ---------- DETTAGLIO ----------
+function openDetail(id){
+  const c = cans.find(x=>x.id===id);
+  if(!c) return;
+  document.getElementById("sheetContent").innerHTML = `
+    ${c.photo_url ? `<img class="photo-hero" src="${esc(c.photo_url)}">` : `<div class="ph-hero">${CLAW_SVG}<span>NESSUNA FOTO</span></div>`}
+    <div class="sub">${esc(c.line)}</div>
+    <h2>${esc(c.name)}</h2>
+    ${c.description ? `<p class="desc">${esc(c.description)}</p>` : ""}
+    <div class="meta">
+      <div class="tag">Barcode<b>${esc(c.barcode||"—")}</b></div>
+      <div class="tag">Aggiunta il<b>${esc((c.created_at||"").slice(0,10))}</b></div>
+    </div>
+    <div class="row">
+      <button class="btn primary" onclick="openForm(${c.id})">✏️ Modifica</button>
+      <button class="btn danger" onclick="removeCan(${c.id})">🗑️</button>
+    </div>
+    <div class="row"><button class="btn ghost" onclick="closeSheet()">Chiudi</button></div>`;
+  document.getElementById("overlay").classList.add("open");
+  document.getElementById("sheet").classList.add("open");
+}
+function closeSheet(){
+  document.getElementById("overlay").classList.remove("open");
+  document.getElementById("sheet").classList.remove("open");
+}
+async function removeCan(id){
+  if(!confirm("Eliminare questa lattina dalla collezione?")) return;
+  try{
+    await api("/api/cans/"+id, {method:"DELETE"});
+    closeSheet();
+    await loadCans();
+    toast("Lattina eliminata");
+  }catch(e){ toast("Errore: "+e.message); }
+}
+
+// ---------- VISTE / RICERCA ----------
+function switchView(v){
+  document.querySelectorAll(".view").forEach(el=>el.classList.remove("active"));
+  document.getElementById("view-"+v).classList.add("active");
+  document.getElementById("navCollection").classList.toggle("active", v==="collection");
+  window.scrollTo(0,0);
+}
+document.getElementById("search").addEventListener("input", e=>{ query=e.target.value.toLowerCase().trim(); render(); });
+
+// ---------- FORM (aggiunta e modifica) ----------
+function openForm(id){
+  editingId = id || null;
+  const c = id ? cans.find(x=>x.id===id) : null;
+  document.getElementById("canForm").reset();
+  photoFile = null;
+  document.getElementById("photo").value = "";
+  document.getElementById("formTitle").textContent = c ? "Modifica lattina" : "Nuova lattina";
+  document.getElementById("submitBtn").textContent = c ? "Salva modifiche" : "Aggiungi alla collezione";
+  document.getElementById("cancelBtn").style.display = c ? "block" : "none";
+  document.getElementById("photoDropLabel").textContent = c && c.photo_url ? "TOCCA PER CAMBIARE LA FOTO" : "TOCCA PER SCATTARE / SCEGLIERE LA FOTO";
+  document.getElementById("photoPreview").innerHTML = c && c.photo_url ? `<img src="${esc(c.photo_url)}">` : "";
+  if(c){
+    document.getElementById("fName").value = c.name;
+    document.getElementById("fLine").value = c.line;
+    document.getElementById("fDesc").value = c.description || "";
+    document.getElementById("fBarcode").value = c.barcode || "";
+  }
+  closeSheet();
+  switchView("add");
+}
+function cancelEdit(){
+  editingId = null;
+  switchView("collection");
+}
+function onPhotoSelected(input){
+  photoFile = input.files[0] || null;
+  if(!photoFile) return;
+  const reader = new FileReader();
+  reader.onload = e=>{ document.getElementById("photoPreview").innerHTML = `<img src="${e.target.result}">`; };
+  reader.readAsDataURL(photoFile);
+}
+async function saveCan(e){
+  e.preventDefault();
+  const fd = new FormData();
+  fd.append("name", document.getElementById("fName").value);
+  fd.append("line", document.getElementById("fLine").value);
+  fd.append("description", document.getElementById("fDesc").value);
+  fd.append("barcode", document.getElementById("fBarcode").value);
+  if(photoFile) fd.append("photo", photoFile);
+  const wasEditing = !!editingId;
+  try{
+    const saved = wasEditing
+      ? await api("/api/cans/"+editingId, {method:"PUT", body:fd})
+      : await api("/api/cans", {method:"POST", body:fd});
+    editingId = null;
+    photoFile = null;
+    document.getElementById("canForm").reset();
+    document.getElementById("photoPreview").innerHTML = "";
+    await loadCans();
+    switchView("collection");
+    toast(wasEditing ? "Modifiche salvate" : "Aggiunta alla collezione!");
+    openDetail(saved.id);
+  }catch(err){
+    toast("Errore: " + err.message);
+  }
+}
+
+// ---------- SCANNER BARCODE ----------
+function cameraBlocked(status, hint, manualBtn, err){
+  const name = (err && err.name) || "";
+  status.firstChild.textContent = "⚠️ FOTOCAMERA NON DISPONIBILE ";
+  hint.style.color = "#ffb03a";
+  let spiegazione;
+  if(location.protocol !== "https:" && location.hostname !== "localhost"){
+    spiegazione = "La pagina e' in <b>http</b>: il browser blocca la camera. In produzione il sito sara' in https (fase 4 della roadmap).";
+  } else if(name === "NotAllowedError" || name === "SecurityError"){
+    spiegazione = "<b>Permesso camera negato.</b> Nel browser tocca il lucchetto 🔒 nella barra degli indirizzi e consenti la camera, poi ricarica.";
+  } else if(name === "NotReadableError"){
+    spiegazione = "La camera risulta <b>occupata da un'altra app</b>. Chiudila e riprova.";
+  } else {
+    spiegazione = "Errore camera: <b>" + (name || (err && err.message) || "sconosciuto") + "</b>";
+  }
+  hint.innerHTML = spiegazione + "<br><br>Tocca «🔧 Test camera» per la diagnosi, oppure «Inserisci a mano».";
+  manualBtn.style.display = "block";
+}
+
+async function testCamera(){
+  const status = document.getElementById("scanStatus");
+  const hint = document.getElementById("scanHint");
+  const video = document.getElementById("camVideo");
+  hint.style.color = "";
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    status.firstChild.textContent = "❌ TEST CAMERA FALLITO ";
+    hint.style.color = "#ffb03a";
+    hint.textContent = "navigator.mediaDevices assente: pagina non in contesto sicuro. Protocollo: " + location.protocol;
+    return;
+  }
+  try{
+    const s = await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+    if(scanStream) scanStream.getTracks().forEach(t=>t.stop());
+    scanStream = s;
+    video.srcObject = s;
+    await video.play();
+    status.firstChild.textContent = "✅ CAMERA OK ";
+    hint.textContent = "Permesso e camera funzionano. Se vedi il video qui sopra, il problema sarebbe nel lettore barcode.";
+  }catch(err){
+    status.firstChild.textContent = "❌ CAMERA NEGATA ";
+    hint.style.color = "#ffb03a";
+    hint.textContent = "Errore esatto: " + (err.name || err) + " — " + (err.message || "");
+  }
+}
+
+async function openScanner(){
+  scanBusy = false;
+  pendingCode = null;
+  document.getElementById("scanner").classList.add("open");
+  const status = document.getElementById("scanStatus");
+  const hint = document.getElementById("scanHint");
+  const manualBtn = document.getElementById("manualBtn");
+  const video = document.getElementById("camVideo");
+  manualBtn.style.display = "none";
+  document.getElementById("confirmBtn").style.display = "none";
+  document.getElementById("testCamBtn").style.display = "block";
+  hint.style.color = "";
+  hint.textContent = "La lettura avviene in automatico con la fotocamera.";
+  status.firstChild.textContent = "Inquadra il barcode ";
+
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    cameraBlocked(status, hint, manualBtn);
+    return;
+  }
+  try{
+    scanStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}}});
+    video.srcObject = scanStream;
+    await video.play();
+  }catch(err){
+    cameraBlocked(status, hint, manualBtn, err);
+    return;
+  }
+
+  if("BarcodeDetector" in window){
+    const detector = new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e","code_128","code_39"]});
+    scanTimer = setInterval(async ()=>{
+      if(video.readyState < 2) return;
+      try{
+        const codes = await detector.detect(video);
+        if(codes.length) onScan(codes[0].rawValue);
+      }catch(e){}
+    }, 350);
+  } else if(window.ZXing && ZXing.BrowserMultiFormatReader){
+    hint.textContent = "Lettore ZXing attivo: funziona su Firefox e iPhone.";
+    zxReader = new ZXing.BrowserMultiFormatReader();
+    try{
+      await zxReader.decodeFromStream(scanStream, video, (result)=>{
+        if(result) onScan(result.getText());
+      });
+    }catch(err){
+      status.firstChild.textContent = "⚠️ ERRORE LETTORE ZXing ";
+      hint.style.color = "#ffb03a";
+      hint.textContent = "Camera OK, ma il lettore barcode ha dato errore: " + (err && (err.name || err.message) || err);
+      manualBtn.style.display = "block";
+    }
+  } else {
+    status.firstChild.textContent = "⚠️ LETTURA NON SUPPORTATA ";
+    hint.style.color = "#ffb03a";
+    hint.textContent = "Browser senza lettore barcode. Usa «Inserisci a mano».";
+    manualBtn.style.display = "block";
+  }
+}
+
+function onScan(code){
+  if(scanBusy) return;
+  scanBusy = true;
+  pendingCode = code;
+  if(navigator.vibrate) navigator.vibrate(120);
+  document.getElementById("scanFrame").classList.add("hit");
+  document.getElementById("scanStatus").firstChild.textContent = "✅ " + code + " ";
+  const hint = document.getElementById("scanHint");
+  hint.style.color = "";
+  hint.textContent = "Controlla che corrisponda al numero stampato sotto il barcode, poi conferma.";
+  document.getElementById("confirmBtn").style.display = "block";
+  document.getElementById("testCamBtn").style.display = "none";
+  document.getElementById("manualBtn").style.display = "none";
+}
+
+async function confirmScan(){
+  const code = pendingCode;
+  if(!code) return;
+  closeScanner();
+  try{
+    const found = await api("/api/cans/barcode/" + encodeURIComponent(code));
+    await loadCans();
+    switchView("collection");
+    openDetail(found.id);
+  }catch(err){
+    if(err.status === 404){
+      openForm();
+      document.getElementById("fBarcode").value = code;
+      toast("Barcode non in collezione: aggiungila!");
+      document.getElementById("fName").focus();
+    }else{
+      toast("Errore: " + err.message);
+    }
+  }
+}
+
+function closeScanner(){
+  clearInterval(scanTimer); scanTimer = null;
+  if(zxReader){ try{ zxReader.reset(); }catch(e){} zxReader = null; }
+  if(scanStream){ scanStream.getTracks().forEach(t=>t.stop()); scanStream = null; }
+  document.getElementById("camVideo").srcObject = null;
+  document.getElementById("scanner").classList.remove("open");
+  document.getElementById("scanFrame").classList.remove("hit");
+  document.getElementById("confirmBtn").style.display = "none";
+  document.getElementById("testCamBtn").style.display = "block";
+  pendingCode = null;
+  scanBusy = false;
+}
+function manualBarcode(){
+  closeScanner();
+  openForm();
+  document.getElementById("fBarcode").focus();
+}
+
+// ---------- AVVIO ----------
+loadCans();
 </script>
 </body>
 </html>

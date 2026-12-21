@@ -175,8 +175,9 @@ def delete_can(can_id: int):
 # ---------- frontend e foto ----------
 
 app.mount("/foto", StaticFiles(directory=FOTO_DIR), name="foto")
+app.mount("/assets", StaticFiles(directory=FRONTEND_DIR), name="assets")
 
 
 @app.get("/")
 def index():
-    return FileResponse(FRONTEND_DIR / "index.html")
+    return FileResponse(FRONTEND_DIR / "index.html", headers={"Cache-Control": "no-cache"})
