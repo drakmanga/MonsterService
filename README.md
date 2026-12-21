@@ -77,6 +77,18 @@ I browser consentono l'uso della fotocamera soltanto in **HTTPS** oppure in `loc
 | `GET` | `/api/lookup/{code}` | Informazioni da Open Food Facts con cache locale |
 | `GET` | `/api/cert-info` | Scadenza del certificato HTTPS |
 
+## Scansione con barcode duplicati
+
+Lo scanner gestisce tre casi:
+
+| Corrispondenze | Comportamento |
+|---|---|
+| Nessuna | Apre il form di inserimento con il barcode già compilato e avvia il lookup del prodotto. |
+| Una | Apre direttamente la scheda della lattina. |
+| Più di una | Mostra il pannello «Ci sono queste» per scegliere quale scheda aprire. |
+
+Ogni corrispondenza mostra fotografia, nome, linea e descrizione. Il pulsante «Aggiungi un'altra» apre un nuovo form con lo stesso barcode e avvia il lookup del prodotto, senza aprire automaticamente la tastiera.
+
 ## Struttura del progetto
 
 ```text
