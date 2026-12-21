@@ -516,8 +516,10 @@ async function lookupBarcode(code){
       return;
     }
     currentLookup = info;
+    // compilazione AUTOMATICA del form: niente bottoni da premere
+    applyLookup();
     card.innerHTML = `
-      <div class="lc-title">✓ Trovato su ${esc(info.source)}</div>
+      <div class="lc-title">✓ Trovato su ${esc(info.source)} — form compilato in automatico</div>
       <div class="lc-body">
         ${info.image_url ? `<img src="${esc(info.image_url)}" alt="">` : ""}
         <div class="lc-info">
@@ -526,8 +528,7 @@ async function lookupBarcode(code){
         </div>
       </div>
       <div class="lc-actions">
-        <button type="button" class="btn primary" onclick="applyLookup()">✍️ Compila coi dati</button>
-        <button type="button" class="btn ghost" onclick="dismissLookup()">✕</button>
+        <button type="button" class="btn ghost" onclick="dismissLookup()">✕ Nascondi</button>
       </div>`;
   }catch(e){
     card.style.display = "none";
@@ -547,8 +548,8 @@ function applyLookup(){
     document.getElementById("photoPreview").innerHTML = `<img src="${esc(info.image_url)}"><div style="font-size:11px;color:var(--muted);margin-top:6px">Foto da Open Food Facts: puoi sostituirla scattandone una tua</div>`;
     document.getElementById("photoDropLabel").textContent = "TOCCA PER METTERE UNA TUA FOTO (sostituisce quella del DB)";
   }
-  dismissLookup();
-  toast("Dati compilati: controlla e salva");
+  // la card resta visibile: l'utente vede cosa e' stato trovato e compilato
+  toast("Compilato in automatico: controlla e salva");
 }
 function dismissLookup(){
   document.getElementById("lookupCard").style.display = "none";
