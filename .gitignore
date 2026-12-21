@@ -5,8 +5,7 @@ data/
 *.db
 .DS_Store
 
-# Documenti solo in locale (non su git, scelta dell'utente)
-README.md
+# Appunti decisionali solo in locale; README.md è invece pubblicato su git
 docs/
 
 # Certificati TLS locali (mai su git: la chiave privata resta solo qui)
