@@ -234,6 +234,7 @@
     <div class="row">
       <button class="btn primary" id="confirmBtn" style="display:none" onclick="confirmScan()">✅ Usa questo codice</button>
       <button class="btn ghost" id="manualBtn" style="display:none" onclick="manualBarcode()">Inserisci a mano</button>
+      <button class="btn ghost" id="switchCamBtn" onclick="switchCamera()">🎥 Cambia camera</button>
       <button class="btn ghost" id="testCamBtn" onclick="testCamera()">🔧 Test camera</button>
       <button class="btn danger" style="flex:1" onclick="closeScanner()">Chiudi</button>
     </div>
@@ -290,6 +291,8 @@ let query = "";
 let editingId = null;
 let photoFile = null;
 let scanStream = null, scanTimer = null, zxReader = null, scanBusy = false, pendingCode = null;
+let videoDevices = [], camIndex = 0;
+const VIDEO_CONSTRAINTS = {facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}};
 
 const CLAW_SVG = '<svg viewBox="0 0 100 100"><path d="M22 8 L40 8 L30 92 L12 92 Z M44 8 L62 8 L52 92 L34 92 Z M66 8 L84 8 L74 92 L56 92 Z" fill="#a6ff00"/></svg>';
 
@@ -483,7 +486,7 @@ async function testCamera(){
     return;
   }
   try{
-    const s = await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+    const s = await navigator.mediaDevices.getUserMedia({video:VIDEO_CONSTRAINTS});
     if(scanStream) scanStream.getTracks().forEach(t=>t.stop());
     scanStream = s;
     video.srcObject = s;
@@ -494,6 +497,41 @@ async function testCamera(){
     status.firstChild.textContent = "❌ CAMERA NEGATA ";
     hint.style.color = "#ffb03a";
     hint.textContent = "Errore esatto: " + (err.name || err) + " — " + (err.message || "");
+  }
+}
+
+async function refreshCameraList(){
+  try{
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    videoDevices = devices.filter(d=>d.kind === "videoinput");
+  }catch(e){ videoDevices = []; }
+}
+
+async function switchCamera(){
+  if(!videoDevices.length) await refreshCameraList();
+  if(videoDevices.length < 2){
+    toast("Il browser vede una sola camera");
+    return;
+  }
+  camIndex = (camIndex + 1) % videoDevices.length;
+  const deviceId = videoDevices[camIndex].deviceId;
+  try{
+    const s = await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:deviceId}, width:{ideal:1920}, height:{ideal:1080}}});
+    if(scanStream) scanStream.getTracks().forEach(t=>t.stop());
+    scanStream = s;
+    const video = document.getElementById("camVideo");
+    video.srcObject = s;
+    await video.play();
+    if(zxReader){
+      // riavvia il lettore ZXing sul nuovo stream
+      try{ zxReader.reset(); }catch(e){}
+      zxReader = new ZXing.BrowserMultiFormatReader();
+      await zxReader.decodeFromStream(s, video, (result)=>{ if(result) onScan(result.getText()); });
+    }
+    const label = videoDevices[camIndex].label || ("camera " + (camIndex+1));
+    toast("Camera: " + label);
+  }catch(e){
+    toast("Errore cambio camera: " + e.message);
   }
 }
 
@@ -508,6 +546,7 @@ async function openScanner(){
   manualBtn.style.display = "none";
   document.getElementById("confirmBtn").style.display = "none";
   document.getElementById("testCamBtn").style.display = "block";
+  document.getElementById("switchCamBtn").style.display = "block";
   hint.style.color = "";
   hint.textContent = "La lettura avviene in automatico con la fotocamera.";
   status.firstChild.textContent = "Inquadra il barcode ";
@@ -517,9 +556,10 @@ async function openScanner(){
     return;
   }
   try{
-    scanStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}}});
+    scanStream = await navigator.mediaDevices.getUserMedia({video:VIDEO_CONSTRAINTS});
     video.srcObject = scanStream;
     await video.play();
+    refreshCameraList();
   }catch(err){
     cameraBlocked(status, hint, manualBtn, err);
     return;
@@ -567,6 +607,7 @@ function onScan(code){
   hint.textContent = "Controlla che corrisponda al numero stampato sotto il barcode, poi conferma.";
   document.getElementById("confirmBtn").style.display = "block";
   document.getElementById("testCamBtn").style.display = "none";
+  document.getElementById("switchCamBtn").style.display = "none";
   document.getElementById("manualBtn").style.display = "none";
 }
 
@@ -600,6 +641,7 @@ function closeScanner(){
   document.getElementById("scanFrame").classList.remove("hit");
   document.getElementById("confirmBtn").style.display = "none";
   document.getElementById("testCamBtn").style.display = "block";
+  document.getElementById("switchCamBtn").style.display = "block";
   pendingCode = null;
   scanBusy = false;
 }
