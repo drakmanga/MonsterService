@@ -537,7 +537,15 @@ async function lookupBarcode(code){
 function applyLookup(){
   if(!currentLookup) return;
   const info = currentLookup;
-  if(info.name) document.getElementById("fName").value = info.name;
+  // il brand e' implicito (MONSTER VAULT): nel nome mettiamo solo la variante.
+  // "Monster Ultra Blue" -> "Ultra Blue"; "Monster Energy Zero Sugar" -> "Zero Sugar";
+  // "Monster" da solo -> campo lasciato vuoto, la variante la scrive l'utente.
+  const cleanName = (info.name || "").trim().replace(/^monster(\s+energy)?\b\s*/i, "").trim();
+  let nameFilled = false;
+  if(cleanName){
+    document.getElementById("fName").value = cleanName;
+    nameFilled = true;
+  }
   if(info.line_suggestion) document.getElementById("fLine").value = info.line_suggestion;
   const descInput = document.getElementById("fDesc");
   if(!descInput.value && info.quantity) descInput.value = "Formato: " + info.quantity;
@@ -547,7 +555,7 @@ function applyLookup(){
     document.getElementById("photoDropLabel").textContent = "TOCCA PER METTERE UNA TUA FOTO (sostituisce quella del DB)";
   }
   dismissLookup();
-  toast("Dati compilati: controlla e salva");
+  toast(nameFilled ? "Dati compilati: controlla e salva" : "Il DB conosce solo il brand: scrivi tu la variante (es. Zero Sugar VR46)");
 }
 function dismissLookup(){
   document.getElementById("lookupCard").style.display = "none";
