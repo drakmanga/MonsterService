@@ -3,9 +3,13 @@
 Fase 2: API reale per le lattine (CRUD + upload foto + ricerca + lookup barcode).
 Il frontend definitivo arriva nella fase 3 (vedi docs/ROADMAP.md, solo locale).
 """
+import io
+import json
+import urllib.request
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import urlparse
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
@@ -52,6 +56,61 @@ def delete_photo(photo_path) -> None:
         Path(photo_path).unlink(missing_ok=True)
 
 
+# ---------- lookup prodotti via Open Food Facts (con cache locale) ----------
+
+OFF_API = "https://world.openfoodfacts.org/api/v2/product/{code}.json?fields=product_name,product_name_it,brands,quantity,categories,generic_name,image_front_url"
+OFF_UA = "MonsterVault/1.0 (collezione personale; https://github.com/drakmanga/MonsterService)"
+ALLOWED_IMAGE_HOSTS = ("images.openfoodfacts.org", "static.openfoodfacts.org")
+
+
+def suggest_line(name: str) -> str:
+    n = name.lower()
+    for key, line in [("vr46", "VR46"), ("ultra", "Ultra"), ("java", "Java"),
+                      ("juice", "Juice"), ("import", "Import"), ("zero", "Zero Sugar")]:
+        if key in n:
+            return line
+    return ""
+
+
+def off_lookup(code: str) -> dict:
+    req = urllib.request.Request(OFF_API.format(code=code), headers={"User-Agent": OFF_UA})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        data = json.load(r)
+    if data.get("status") != 1:
+        return {"found": False}
+    p = data["product"]
+    name = (p.get("product_name_it") or p.get("product_name") or "").strip()
+    brands = (p.get("brands") or "").strip()
+    full_name = name
+    if brands and brands.lower() not in name.lower():
+        full_name = f"{brands} {name}".strip()
+    return {
+        "found": True,
+        "name": full_name,
+        "brands": brands,
+        "quantity": p.get("quantity") or "",
+        "categories": p.get("categories") or "",
+        "image_url": p.get("image_front_url") or "",
+        "line_suggestion": suggest_line(full_name),
+        "source": "Open Food Facts",
+    }
+
+
+def save_photo_from_url(url: str) -> str:
+    """Scarica una foto solo da host consentiti (anti-SSRF) e la salva ridimensionata."""
+    host = urlparse(url).hostname or ""
+    if not any(host == h or host.endswith("." + h) for h in ALLOWED_IMAGE_HOSTS):
+        raise HTTPException(status_code=400, detail="Fonte foto non consentita")
+    req = urllib.request.Request(url, headers={"User-Agent": OFF_UA})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        data = r.read()
+    dest = FOTO_DIR / f"{uuid.uuid4().hex}.jpg"
+    image = Image.open(io.BytesIO(data)).convert("RGB")
+    image.thumbnail((1200, 1200))
+    image.save(dest, "JPEG", quality=82)
+    return str(dest)
+
+
 def find_can(conn, can_id: int):
     row = conn.execute("SELECT * FROM cans WHERE id = ?", (can_id,)).fetchone()
     if not row:
@@ -96,6 +155,32 @@ def get_by_barcode(code: str):
     return row_to_dict(row)
 
 
+@app.get("/api/lookup/{code}")
+def lookup_product(code: str):
+    """Info prodotto da Open Food Facts, con cache SQLite per non ripetere le richieste."""
+    code = code.strip()
+    if not code.isdigit() or not (8 <= len(code) <= 14):
+        raise HTTPException(status_code=422, detail="Barcode non valido")
+    conn = get_db()
+    row = conn.execute("SELECT payload FROM lookup_cache WHERE barcode = ?", (code,)).fetchone()
+    if row:
+        conn.close()
+        result = json.loads(row["payload"])
+        result["cached"] = True
+        return result
+    try:
+        result = off_lookup(code)
+    except Exception:
+        conn.close()
+        raise HTTPException(status_code=502, detail="Servizio info prodotti non raggiungibile")
+    conn.execute("INSERT OR REPLACE INTO lookup_cache (barcode, payload) VALUES (?, ?)",
+                 (code, json.dumps(result)))
+    conn.commit()
+    conn.close()
+    result["cached"] = False
+    return result
+
+
 @app.get("/api/cans/{can_id}")
 def get_can(can_id: int):
     conn = get_db()
@@ -111,6 +196,7 @@ def create_can(
     description: str = Form(""),
     barcode: str = Form(""),
     photo: UploadFile | None = File(None),
+    photo_url: str = Form(""),
 ):
     if not name.strip():
         raise HTTPException(status_code=422, detail="Il nome e' obbligatorio")
@@ -120,6 +206,8 @@ def create_can(
             photo_path = save_photo(photo)
         except Exception:
             raise HTTPException(status_code=400, detail="Foto non valida")
+    elif photo_url.strip():
+        photo_path = save_photo_from_url(photo_url.strip())
     conn = get_db()
     cur = conn.execute(
         "INSERT INTO cans (name, line, description, barcode, photo_path) VALUES (?,?,?,?,?)",
@@ -139,6 +227,7 @@ def update_can(
     description: str = Form(""),
     barcode: str = Form(""),
     photo: UploadFile | None = File(None),
+    photo_url: str = Form(""),
 ):
     conn = get_db()
     row = find_can(conn, can_id)
@@ -149,6 +238,9 @@ def update_can(
         except Exception:
             conn.close()
             raise HTTPException(status_code=400, detail="Foto non valida")
+        delete_photo(row["photo_path"])
+    elif photo_url.strip():
+        new_photo = save_photo_from_url(photo_url.strip())
         delete_photo(row["photo_path"])
     conn.execute(
         """UPDATE cans SET name=?, line=?, description=?, barcode=?,

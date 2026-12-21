@@ -125,6 +125,19 @@
   .barcode-row{display:flex; gap:8px}
   .barcode-row input{flex:1; font-family:ui-monospace,Menlo,monospace !important}
 
+  /* ---------- CARD LOOKUP PRODOTTO ---------- */
+  #lookupCard{margin-top:12px; background:var(--card); border:1px solid var(--line); border-left:3px solid var(--neon);
+    padding:14px; font-family:-apple-system,"Segoe UI",Roboto,sans-serif; font-weight:500}
+  #lookupCard .lc-title{font-family:var(--font); font-style:italic; font-size:13px; color:var(--neon);
+    letter-spacing:1px; text-transform:uppercase; margin-bottom:10px}
+  #lookupCard .lc-body{display:flex; gap:12px; align-items:center}
+  #lookupCard img{width:64px; height:84px; object-fit:cover; border:1px solid var(--line)}
+  #lookupCard .lc-info{flex:1; font-size:13px; line-height:1.6}
+  #lookupCard .lc-info b{font-size:15px}
+  #lookupCard .lc-info small{color:var(--muted); display:block; margin-top:4px}
+  #lookupCard .lc-actions{display:flex; gap:8px; margin-top:12px}
+  #lookupCard .lc-actions .btn{padding:10px; font-size:11px}
+
   /* ---------- SCANNER ---------- */
   #scanner{position:fixed; inset:0; background:#000; z-index:40; display:none; flex-direction:column;
     align-items:center; justify-content:center; gap:18px; padding:24px; text-align:center}
@@ -205,11 +218,13 @@
     <label>Nome *</label>
     <input type="text" id="fName" placeholder="Es. Ultra Watermelon" required>
 
-    <label>Linea</label>
-    <select id="fLine">
-      <option>Core</option><option>Ultra</option><option>Java</option>
-      <option>Juice</option><option>Import</option><option>Altra</option>
-    </select>
+    <label>Linea <span style="color:var(--muted);text-transform:none;letter-spacing:0;font-size:10px">(libera: scrivi quella che vuoi)</span></label>
+    <input type="text" id="fLine" list="lineSuggestions" placeholder="Es. Ultra, Zero Sugar, VR46…">
+    <datalist id="lineSuggestions">
+      <option value="Core"></option><option value="Ultra"></option><option value="Java"></option>
+      <option value="Juice"></option><option value="Import"></option><option value="Zero Sugar"></option>
+      <option value="VR46"></option><option value="Edizioni Limitate"></option><option value="Altra"></option>
+    </datalist>
 
     <label>Descrizione</label>
     <textarea id="fDesc" placeholder="Gusto, note, dove l'hai trovata…"></textarea>
@@ -218,7 +233,9 @@
     <div class="barcode-row">
       <input type="text" id="fBarcode" placeholder="Scansiona o scrivi l'EAN" inputmode="numeric">
       <button type="button" class="scan-btn" onclick="openScanner()">📷</button>
+      <button type="button" class="scan-btn" style="font-size:16px" title="Cerca le info del prodotto" onclick="lookupBarcode(document.getElementById('fBarcode').value)">🔍</button>
     </div>
+    <div id="lookupCard" style="display:none"></div>
 
     <div class="row">
       <button class="btn primary" type="submit" id="submitBtn">Aggiungi alla collezione</button>
@@ -306,6 +323,7 @@ let editingId = null;
 let photoFile = null;
 let scanStream = null, scanTimer = null, zxReader = null, scanBusy = false, pendingCode = null;
 let videoDevices = [], camIndex = 0;
+let pendingPhotoUrl = "", currentLookup = null;
 const VIDEO_CONSTRAINTS = {facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}};
 
 const CLAW_SVG = '<svg viewBox="0 0 100 100"><path d="M22 8 L40 8 L30 92 L12 92 Z M44 8 L62 8 L52 92 L34 92 Z M66 8 L84 8 L74 92 L56 92 Z" fill="#a6ff00"/></svg>';
@@ -417,6 +435,9 @@ function openForm(id){
   const c = id ? cans.find(x=>x.id===id) : null;
   document.getElementById("canForm").reset();
   photoFile = null;
+  pendingPhotoUrl = "";
+  currentLookup = null;
+  document.getElementById("lookupCard").style.display = "none";
   document.getElementById("photo").value = "";
   document.getElementById("formTitle").textContent = c ? "Modifica lattina" : "Nuova lattina";
   document.getElementById("submitBtn").textContent = c ? "Salva modifiche" : "Aggiungi alla collezione";
@@ -438,6 +459,7 @@ function cancelEdit(){
 }
 function onPhotoSelected(input){
   photoFile = input.files[0] || null;
+  pendingPhotoUrl = ""; // la foto scattata dall'utente vince su quella del database
   if(!photoFile) return;
   const reader = new FileReader();
   reader.onload = e=>{ document.getElementById("photoPreview").innerHTML = `<img src="${e.target.result}">`; };
@@ -451,6 +473,7 @@ async function saveCan(e){
   fd.append("description", document.getElementById("fDesc").value);
   fd.append("barcode", document.getElementById("fBarcode").value);
   if(photoFile) fd.append("photo", photoFile);
+  else if(pendingPhotoUrl) fd.append("photo_url", pendingPhotoUrl);
   const wasEditing = !!editingId;
   try{
     const saved = wasEditing
@@ -458,6 +481,9 @@ async function saveCan(e){
       : await api("/api/cans", {method:"POST", body:fd});
     editingId = null;
     photoFile = null;
+    pendingPhotoUrl = "";
+    currentLookup = null;
+    dismissLookup();
     document.getElementById("canForm").reset();
     document.getElementById("photoPreview").innerHTML = "";
     await loadCans();
@@ -467,6 +493,58 @@ async function saveCan(e){
   }catch(err){
     toast("Errore: " + err.message);
   }
+}
+
+// ---------- LOOKUP PRODOTTO (Open Food Facts) ----------
+async function lookupBarcode(code){
+  code = (code || "").trim();
+  const card = document.getElementById("lookupCard");
+  if(!code){ toast("Inserisci prima il barcode"); return; }
+  currentLookup = null;
+  card.style.display = "block";
+  card.innerHTML = '<div class="lc-title">🔍 Cerco le info del prodotto…</div>';
+  try{
+    const info = await api("/api/lookup/" + encodeURIComponent(code));
+    if(!info.found){
+      card.innerHTML = '<div class="lc-title">🔍 Nessuna info trovata</div><div style="font-size:13px;line-height:1.6">Open Food Facts non conosce questo barcode: compila pure nome e dettagli a mano.</div>';
+      return;
+    }
+    currentLookup = info;
+    card.innerHTML = `
+      <div class="lc-title">✓ Trovato su ${esc(info.source)}</div>
+      <div class="lc-body">
+        ${info.image_url ? `<img src="${esc(info.image_url)}" alt="">` : ""}
+        <div class="lc-info">
+          <b>${esc(info.name || "Senza nome")}</b>
+          <small>${esc([info.brands, info.quantity].filter(Boolean).join(" · "))}${info.line_suggestion ? "<br>Linea suggerita: " + esc(info.line_suggestion) : ""}</small>
+        </div>
+      </div>
+      <div class="lc-actions">
+        <button type="button" class="btn primary" onclick="applyLookup()">✍️ Compila coi dati</button>
+        <button type="button" class="btn ghost" onclick="dismissLookup()">✕</button>
+      </div>`;
+  }catch(e){
+    card.style.display = "none";
+    toast("Lookup non riuscito: " + e.message);
+  }
+}
+function applyLookup(){
+  if(!currentLookup) return;
+  const info = currentLookup;
+  if(info.name) document.getElementById("fName").value = info.name;
+  if(info.line_suggestion) document.getElementById("fLine").value = info.line_suggestion;
+  const descInput = document.getElementById("fDesc");
+  if(!descInput.value && info.quantity) descInput.value = "Formato: " + info.quantity;
+  if(info.image_url){
+    pendingPhotoUrl = info.image_url;
+    document.getElementById("photoPreview").innerHTML = `<img src="${esc(info.image_url)}"><div style="font-size:11px;color:var(--muted);margin-top:6px">Foto da Open Food Facts: puoi sostituirla scattandone una tua</div>`;
+    document.getElementById("photoDropLabel").textContent = "TOCCA PER METTERE UNA TUA FOTO (sostituisce quella del DB)";
+  }
+  dismissLookup();
+  toast("Dati compilati: controlla e salva");
+}
+function dismissLookup(){
+  document.getElementById("lookupCard").style.display = "none";
 }
 
 // ---------- SCANNER BARCODE ----------
@@ -640,6 +718,7 @@ async function confirmScan(){
       document.getElementById("fBarcode").value = code;
       toast("Barcode non in collezione: aggiungila!");
       document.getElementById("fName").focus();
+      lookupBarcode(code);
     }else{
       toast("Errore: " + err.message);
     }
