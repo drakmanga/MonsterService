@@ -538,8 +538,15 @@ async function lookupBarcode(code){
 function applyLookup(){
   if(!currentLookup) return;
   const info = currentLookup;
-  // il nome del DB viene compilato sempre per intero: l'utente lo modifica a mano se vuole
-  if(info.name) document.getElementById("fName").value = info.name;
+  // solo la variante: il brand e' implicito (MONSTER VAULT).
+  // "Monster Ultra Blue" -> "Ultra Blue"; "Monster Energy Zero Sugar" -> "Zero Sugar";
+  // "Monster" da solo -> campo lasciato vuoto, la variante la scrive l'utente.
+  const cleanName = (info.name || "").trim().replace(/^monster(\s+energy)?\b\s*/i, "").trim();
+  let nameFilled = false;
+  if(cleanName){
+    document.getElementById("fName").value = cleanName;
+    nameFilled = true;
+  }
   if(info.line_suggestion) document.getElementById("fLine").value = info.line_suggestion;
   const descInput = document.getElementById("fDesc");
   if(!descInput.value && info.quantity) descInput.value = "Formato: " + info.quantity;
@@ -549,7 +556,8 @@ function applyLookup(){
     document.getElementById("photoDropLabel").textContent = "TOCCA PER METTERE UNA TUA FOTO (sostituisce quella del DB)";
   }
   // la card resta visibile: l'utente vede cosa e' stato trovato e compilato
-  toast("Compilato in automatico: controlla e salva");
+  toast(nameFilled ? "Compilato in automatico: controlla e salva"
+                   : "Compilato in automatico: il DB conosce solo il brand, scrivi tu la variante");
 }
 function dismissLookup(){
   document.getElementById("lookupCard").style.display = "none";
