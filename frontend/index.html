@@ -264,10 +264,9 @@
   <div class="scan-ui">
     <div class="scan-frame" id="scanFrame"><i></i><i></i><i></i><i></i><div class="laser"></div></div>
     <div id="scanStatus">Inquadra il barcode
-      <small id="scanHint">La lettura avviene in automatico con la fotocamera.</small>
+      <small id="scanHint">Automatico: se la lattina c'è apro la sua scheda, altrimenti il form per aggiungerla.</small>
     </div>
     <div class="row">
-      <button class="btn primary" id="confirmBtn" style="display:none" onclick="confirmScan()">✅ Usa questo codice</button>
       <button class="btn ghost" id="manualBtn" style="display:none" onclick="manualBarcode()">Inserisci a mano</button>
       <button class="btn ghost" id="switchCamBtn" onclick="switchCamera()">🎥 Cambia camera</button>
       <button class="btn ghost" id="testCamBtn" onclick="testCamera()">🔧 Test camera</button>
@@ -328,6 +327,7 @@ let photoFile = null;
 let scanStream = null, scanTimer = null, zxReader = null, scanBusy = false, pendingCode = null;
 let videoDevices = [], camIndex = 0;
 let pendingPhotoUrl = "", currentLookup = null;
+let scanTimeout = null;
 const VIDEO_CONSTRAINTS = {facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}};
 
 const CLAW_SVG = '<svg viewBox="0 0 100 100"><path d="M22 8 L40 8 L30 92 L12 92 Z M44 8 L62 8 L52 92 L34 92 Z M66 8 L84 8 L74 92 L56 92 Z" fill="#a6ff00"/></svg>';
@@ -640,11 +640,10 @@ async function openScanner(){
   const manualBtn = document.getElementById("manualBtn");
   const video = document.getElementById("camVideo");
   manualBtn.style.display = "none";
-  document.getElementById("confirmBtn").style.display = "none";
   document.getElementById("testCamBtn").style.display = "block";
   document.getElementById("switchCamBtn").style.display = "block";
   hint.style.color = "";
-  hint.textContent = "La lettura avviene in automatico con la fotocamera.";
+  hint.textContent = "Automatico: se la lattina c'è apro la sua scheda, altrimenti il form per aggiungerla.";
   status.firstChild.textContent = "Inquadra il barcode ";
 
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
@@ -700,14 +699,15 @@ function onScan(code){
   document.getElementById("scanStatus").firstChild.textContent = "✅ " + code + " ";
   const hint = document.getElementById("scanHint");
   hint.style.color = "";
-  hint.textContent = "Controlla che corrisponda al numero stampato sotto il barcode, poi conferma.";
-  document.getElementById("confirmBtn").style.display = "block";
+  hint.textContent = "Codice letto! Cerco nella collezione…";
   document.getElementById("testCamBtn").style.display = "none";
   document.getElementById("switchCamBtn").style.display = "none";
   document.getElementById("manualBtn").style.display = "none";
+  // breve pausa per mostrare il codice letto, poi via automatica
+  scanTimeout = setTimeout(()=>{ processScannedCode(); }, 450);
 }
 
-async function confirmScan(){
+async function processScannedCode(){
   const code = pendingCode;
   if(!code) return;
   closeScanner();
@@ -731,12 +731,12 @@ async function confirmScan(){
 
 function closeScanner(){
   clearInterval(scanTimer); scanTimer = null;
+  clearTimeout(scanTimeout); scanTimeout = null;
   if(zxReader){ try{ zxReader.reset(); }catch(e){} zxReader = null; }
   if(scanStream){ scanStream.getTracks().forEach(t=>t.stop()); scanStream = null; }
   document.getElementById("camVideo").srcObject = null;
   document.getElementById("scanner").classList.remove("open");
   document.getElementById("scanFrame").classList.remove("hit");
-  document.getElementById("confirmBtn").style.display = "none";
   document.getElementById("testCamBtn").style.display = "block";
   document.getElementById("switchCamBtn").style.display = "block";
   pendingCode = null;
