@@ -39,7 +39,9 @@ async function networkFirst(request) {
   } catch (err) {
     const cached = await cache.match(request);
     if (cached) return cached;
-    if (request.mode === "navigate") {
+    // offline: solo le navigazioni "di pagina" tornano alla shell; le API devono
+    // fallire esplicitamente, non devono restituire l'index (evita confusione in diagnosi)
+    if (request.mode === "navigate" && !new URL(request.url).pathname.startsWith("/api/")) {
       const shell = await cache.match("/");
       if (shell) return shell;
     }
