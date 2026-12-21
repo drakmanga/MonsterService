@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=overlays">
 <title>MONSTER VAULT</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
@@ -765,6 +765,40 @@ function manualBarcode(){
 }
 
 // ---------- AVVIO ----------
+// ---------- NAV: resta in fondo FISICO anche con la tastiera aperta ----------
+// Obiettivo: la tastiera copre la nav mentre scrivi, non la fa salire.
+// Su browser che ridimensionano il viewport con la tastiera, la spingiamo
+// giù con un translate pari all'altezza della tastiera. Solo su schermi stretti.
+let navFullH = window.innerHeight;
+const navEl = document.querySelector("nav");
+let navRaf = null;
+function pinNavToBottom(){
+  navRaf = null;
+  if(window.innerWidth >= 800){ navEl.style.transform = ""; return; } // desktop: mai toccare
+  const kb = navFullH - window.innerHeight;
+  navEl.style.transform = "none";
+  if(kb > 120){
+    const r = navEl.getBoundingClientRect();
+    const delta = navFullH - r.bottom;
+    if(Math.abs(delta) > 1) navEl.style.transform = `translateY(${Math.round(delta)}px)`;
+  }
+}
+function schedulePinNav(){
+  if(navRaf) return;
+  navRaf = requestAnimationFrame(pinNavToBottom);
+}
+function onViewportChange(){
+  // aggiorna l'altezza di riferimento solo quando la tastiera e' chiusa
+  if(window.innerHeight >= navFullH - 120) navFullH = window.innerHeight;
+  schedulePinNav();
+}
+window.addEventListener("resize", onViewportChange);
+if(window.visualViewport){
+  window.visualViewport.addEventListener("resize", onViewportChange);
+  window.visualViewport.addEventListener("scroll", schedulePinNav);
+}
+schedulePinNav();
+
 loadCans();
 </script>
 </body>
