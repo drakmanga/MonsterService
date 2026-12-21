@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MONSTER VAULT</title>
+<style>
+  :root{ --neon:#a6ff00; --bg:#060806; --card:#0d110d; --line:#22301f; --text:#f2f5ee; --muted:#7d8a7d;
+         --font:"Arial Black","Arial Bold",Impact,"Helvetica Neue",sans-serif; }
+  *{box-sizing:border-box}
+  body{margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:22px; color:var(--text); font-family:var(--font); text-align:center; padding:24px;
+    background:
+      repeating-linear-gradient(45deg, rgba(166,255,0,.025) 0 2px, transparent 2px 5px),
+      repeating-linear-gradient(-45deg, rgba(255,255,255,.02) 0 2px, transparent 2px 5px),
+      var(--bg);}
+  .claw{width:74px; height:74px; filter:drop-shadow(0 0 10px rgba(166,255,0,.6))}
+  h1{font-size:30px; font-style:italic; letter-spacing:1px; margin:0; transform:skewX(-10deg)}
+  h1 span{color:var(--neon); text-shadow:0 0 14px rgba(166,255,0,.55)}
+  .sub{color:var(--muted); font-size:11px; letter-spacing:4px; text-transform:uppercase}
+  .status{border:1px solid var(--line); border-left:3px solid var(--neon); background:var(--card);
+    padding:14px 22px; font-size:13px; font-style:italic; letter-spacing:1px; min-width:260px}
+  .status b{color:var(--neon)}
+  .status.err b{color:#ff4d4d}
+  .note{font-family:-apple-system,"Segoe UI",Roboto,sans-serif; font-weight:500; color:var(--muted);
+    font-size:13px; max-width:420px; line-height:1.7}
+</style>
+</head>
+<body>
+  <svg class="claw" viewBox="0 0 100 100">
+    <path d="M22 8 L40 8 L30 92 L12 92 Z M44 8 L62 8 L52 92 L34 92 Z M66 8 L84 8 L74 92 L56 92 Z" fill="#a6ff00"/>
+  </svg>
+  <h1>MONSTER<br><span>VAULT</span></h1>
+  <div class="sub">Fase 1 · scheletro del servizio</div>
+  <div class="status" id="status">Verifica connessione API…</div>
+  <p class="note">
+    Il backend FastAPI gira e risponde. Da qui si costruisce l'app vera:
+    API per le lattine, upload foto, e il frontend definitivo (il mockup validato
+    sul telefono è in <b>docs/mockup-v2.html</b>). Roadmap in <b>docs/ROADMAP.md</b>.
+  </p>
+<script>
+fetch("/api/health")
+  .then(r => r.json())
+  .then(d => {
+    document.getElementById("status").innerHTML = "API <b>CONNESSA</b> · " + d.service + " · " + d.status;
+  })
+  .catch(() => {
+    const el = document.getElementById("status");
+    el.classList.add("err");
+    el.innerHTML = "API <b>NON RAGGIUNGIBILE</b>";
+  });
+</script>
+</body>
+</html>

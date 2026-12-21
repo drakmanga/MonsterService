@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+data/
+*.db
+.DS_Store
+
+# Documenti solo in locale (non su git, scelta dell'utente)
+README.md
+docs/
