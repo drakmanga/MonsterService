@@ -1,45 +1,42 @@
 <p align="center">
-  <img src="frontend/favicon.svg" alt="Logo Monster Vault" width="96">
+  <img src="frontend/favicon.svg" alt="Logo Monster Vault" width="80">
 </p>
 
-<h1 align="center">🐾 Monster Vault 🥤</h1>
+# Monster Vault
 
-<p align="center">
-  Web app <strong>light</strong> e <strong>mobile-first</strong> per catalogare la propria collezione di lattine Monster Energy.<br>
-  Foto, ricerca, lettura barcode e schede prodotto in un'interfaccia nero carbonio + verde neon.
-</p>
+Applicazione web leggera e mobile-first per gestire una collezione personale di lattine Monster Energy. L'interfaccia scura, con accenti verde neon, consente di consultare le lattine da telefono e desktop.
 
-> 💚 Progetto personale senza scopo commerciale. Non affiliato a Monster Energy; i marchi citati appartengono ai rispettivi proprietari.
+## Funzionalità
 
-## ✨ Funzioni principali
+- Acquisizione del barcode tramite la fotocamera del dispositivo.
+- Apertura automatica della scheda se il barcode è già presente nella collezione.
+- Predisposizione del form di inserimento con barcode già compilato per i nuovi prodotti.
+- Ricerca per nome, linea, descrizione o barcode.
+- Caricamento e ridimensionamento automatico delle fotografie.
+- Recupero delle informazioni prodotto da Open Food Facts, con cache locale.
+- Compilazione automatica di nome e linea quando il prodotto è riconosciuto.
+- Modifica manuale di tutti i dati della lattina.
+- Layout responsive per telefono e desktop.
+- Monitoraggio della scadenza del certificato HTTPS direttamente nell'applicazione.
 
-- 📷 **Scansione barcode con la fotocamera** del telefono.
-- ⚡ **Flusso automatico**: se la lattina esiste apre la sua scheda, altrimenti prepara il form con il barcode già inserito.
-- 🔎 **Ricerca nella collezione** per nome, linea, descrizione o barcode.
-- 🖼️ **Foto personale** per ogni lattina, ridimensionata automaticamente lato server.
-- 🌍 **Informazioni da Open Food Facts** con compilazione automatica di nome e linea quando il prodotto è riconosciuto.
-- ✍️ **Modifica manuale** di nome, linea, descrizione e barcode.
-- 💻 **Layout responsive**, comodo sia sul cellulare sia sul desktop.
-- 🔔 **Avviso di scadenza del certificato HTTPS** direttamente nell'app.
+## Architettura
 
-## 🧩 Tecnologie
-
-| Ambito | Tecnologie |
+| Componente | Implementazione |
 |---|---|
-| Backend | 🐍 Python, FastAPI, Uvicorn |
-| Database | 🗃️ SQLite |
-| Frontend | 🌐 HTML, CSS e JavaScript senza framework |
-| Barcode | 📷 BarcodeDetector quando disponibile, altrimenti ZXing |
-| Immagini | 🖼️ Pillow |
-| HTTPS | 🔐 certificato locale generato con mkcert |
-| Produzione | 🖥️ container LXC Debian su Proxmox, servizi systemd |
+| Backend | Python, FastAPI e Uvicorn |
+| Database | SQLite |
+| Frontend | HTML, CSS e JavaScript senza framework |
+| Lettura barcode | BarcodeDetector, quando supportato, con ZXing come alternativa |
+| Elaborazione immagini | Pillow |
+| HTTPS | Certificato locale generato con mkcert |
+| Produzione | Container LXC Debian 12 su Proxmox con servizi systemd |
 
-## 🚀 Avvio in locale
+## Requisiti
 
-### Requisiti
+- Python 3.11 o successivo (versione consigliata per l'ambiente di sviluppo).
+- Connessione Internet per interrogare Open Food Facts. La consultazione della collezione locale non dipende da questo servizio.
 
-- 🐍 **Python 3.11+** consigliati.
-- 🌍 Connessione Internet solo per il lookup dei prodotti su Open Food Facts.
+## Installazione locale
 
 ```bash
 git clone https://github.com/drakmanga/MonsterService.git
@@ -50,64 +47,66 @@ python3 -m venv .venv
 .venv/bin/uvicorn main:app --host 0.0.0.0 --port 8000
 ```
 
-Apri **http://localhost:8000**. Al primo avvio vengono creati automaticamente:
+L'applicazione sarà disponibile su **http://localhost:8000**. Al primo avvio vengono creati automaticamente:
 
-- `data/monster.db` per la collezione;
-- `data/foto/` per le immagini caricate.
+- `data/monster.db`, contenente la collezione;
+- `data/foto/`, contenente le immagini caricate.
 
-Il controllo di salute è disponibile su `GET /api/health`:
+L'endpoint di controllo è `GET /api/health`:
 
 ```json
 {"status":"ok","service":"monster-vault"}
 ```
 
-> 📷 **Fotocamera:** i browser la consentono solo in **HTTPS** oppure in `localhost`. Aprendo l'app in HTTP dal telefono la collezione funziona, ma la scansione potrebbe essere bloccata.
+### Accesso alla fotocamera
 
-## 🔌 API principali
+I browser consentono l'uso della fotocamera soltanto in **HTTPS** oppure in `localhost`. In HTTP sulla rete locale la consultazione della collezione resta disponibile, ma la scansione del barcode può essere bloccata dal browser.
 
-| Metodo | Endpoint | Funzione |
+## API
+
+| Metodo | Endpoint | Descrizione |
 |---|---|---|
 | `GET` | `/api/health` | Stato del servizio |
 | `GET` | `/api/cans?q=...` | Elenco e ricerca delle lattine |
 | `GET` | `/api/cans/{id}` | Dettaglio di una lattina |
-| `POST` | `/api/cans` | Nuova lattina con eventuale foto |
-| `PUT` | `/api/cans/{id}` | Modifica di una lattina |
+| `POST` | `/api/cans` | Inserimento di una lattina con eventuale fotografia |
+| `PUT` | `/api/cans/{id}` | Aggiornamento di una lattina |
 | `DELETE` | `/api/cans/{id}` | Eliminazione di una lattina |
-| `GET` | `/api/cans/barcode/{code}` | Ricerca nel proprio database tramite barcode |
-| `GET` | `/api/lookup/{code}` | Informazioni prodotto da Open Food Facts, con cache locale |
+| `GET` | `/api/cans/barcode/{code}` | Ricerca nel database locale tramite barcode |
+| `GET` | `/api/lookup/{code}` | Informazioni da Open Food Facts con cache locale |
 | `GET` | `/api/cert-info` | Scadenza del certificato HTTPS |
 
-## 🗂️ Struttura del progetto
+## Struttura del progetto
 
 ```text
 MonsterService/
 ├── backend/
-│   ├── main.py              # API FastAPI e servizio dei file statici
-│   ├── db.py                # SQLite e inizializzazione dello schema
+│   ├── main.py              # API FastAPI e file statici
+│   ├── db.py                # Accesso SQLite e inizializzazione dello schema
 │   └── requirements.txt     # Dipendenze Python
 ├── frontend/
-│   ├── index.html           # Intera interfaccia web responsive
+│   ├── index.html           # Interfaccia web responsive
 │   ├── zxing.min.js         # Lettore barcode
-│   └── favicon.*            # Icone dell'app
-├── data/                    # 💾 Database e foto: solo locali, non su Git
-├── certs/                   # 🔐 Certificati e chiavi: solo locali, non su Git
-├── docs/                    # 📝 Appunti decisionali: solo locali, non su Git
+│   └── favicon.*            # Icone dell'applicazione
+├── data/                    # Database e fotografie, esclusi da Git
+├── certs/                   # Certificati e chiavi, esclusi da Git
+├── docs/                    # Appunti locali, esclusi da Git
 ├── .gitignore
 └── README.md
 ```
 
-## 🔐 Dati privati e sicurezza
+## Dati e sicurezza
 
-- 🗃️ Collezione e foto restano in `data/` e **non vengono pubblicate**.
-- 🔑 Certificati e chiavi private restano in `certs/` e **non vengono pubblicati**.
-- 📝 Gli appunti decisionali in `docs/` restano locali.
-- ⚠️ L'app è personale e **non ha un sistema di login**: va usata solo in rete domestica o VPN, non esposta direttamente su Internet.
+- La collezione e le fotografie sono salvate in `data/` e non vengono pubblicate nel repository.
+- Certificati e chiavi private sono conservati in `certs/` e non vengono pubblicati.
+- Gli appunti decisionali in `docs/` restano locali.
+- L'applicazione non implementa autenticazione. Deve essere utilizzata esclusivamente in rete domestica o tramite VPN e non esposta direttamente su Internet.
 
-## 🛠️ Aggiornamento nell'LXC
+## Aggiornamento nell'LXC
 
-L'installazione di produzione usa due servizi systemd: `monster-vault` per HTTP e `monster-vault-https` per HTTPS.
+La produzione utilizza due servizi systemd: `monster-vault` per HTTP e `monster-vault-https` per HTTPS.
 
-Dentro il container:
+All'interno del container:
 
 ```bash
 cd /opt/monster-vault
@@ -115,22 +114,24 @@ git pull
 systemctl restart monster-vault monster-vault-https
 ```
 
-Se sono cambiate le dipendenze, prima del riavvio:
+Se sono state modificate le dipendenze, installarle prima del riavvio:
 
 ```bash
 backend/.venv/bin/pip install -r backend/requirements.txt
 ```
 
-> 🔐 Per il servizio HTTPS servono `certs/server.pem` e `certs/server-key.pem` nel container. Questi file vengono generati e gestiti localmente, non sono inclusi nel repository.
+Per HTTPS sono necessari `certs/server.pem` e `certs/server-key.pem` nel container. Questi file sono gestiti localmente e non sono inclusi nel repository.
 
-## 📝 Note
+## Note operative
 
-- 🌍 I dati di Open Food Facts sono contribuiti dalla community: prima di salvare, vale la pena controllare nome e variante.
-- 📱 Non è una PWA: è una normale web app da aprire nel browser, senza service worker o installazione obbligatoria.
-- 💾 La cache dei lookup serve a evitare richieste ripetute per lo stesso barcode.
+- Le informazioni di Open Food Facts sono fornite dalla community. È consigliabile verificare nome e variante prima del salvataggio.
+- La cache delle ricerche evita richieste ripetute per lo stesso barcode.
+- L'applicazione non è una PWA e non richiede service worker o installazione dal browser.
 
-## 💚 Autore
+## Autore
 
-Progetto realizzato da **[drakmanga](https://github.com/drakmanga)**.
+Progetto realizzato da [drakmanga](https://github.com/drakmanga).
 
-<p align="center">Fatto con 💚 per tenere in ordine la propria collezione Monster.</p>
+---
+
+Progetto personale senza scopo commerciale. Non affiliato a Monster Energy; i marchi citati appartengono ai rispettivi proprietari.
