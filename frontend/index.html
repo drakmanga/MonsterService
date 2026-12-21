@@ -8,6 +8,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
 <link rel="apple-touch-icon" href="/assets/favicon-180.png">
 <meta name="theme-color" content="#060806">
+<link rel="manifest" href="/manifest.webmanifest">
 <style>
   :root{
     --neon:#a6ff00; --neon-dim:#5c9400;
@@ -273,6 +274,7 @@
     </div>
     <div class="row">
       <button class="btn ghost" id="manualBtn" style="display:none" onclick="manualBarcode()">Inserisci a mano</button>
+      <button class="btn ghost" id="torchBtn" style="display:none" onclick="toggleTorch()">🔦 Torcia</button>
       <button class="btn ghost" id="switchCamBtn" onclick="switchCamera()">🎥 Cambia camera</button>
       <button class="btn ghost" id="testCamBtn" onclick="testCamera()">🔧 Test camera</button>
       <button class="btn danger" style="flex:1" onclick="closeScanner()">Chiudi</button>
@@ -333,6 +335,7 @@ let scanStream = null, scanTimer = null, zxReader = null, scanBusy = false, pend
 let videoDevices = [], camIndex = 0;
 let pendingPhotoUrl = "", currentLookup = null;
 let scanTimeout = null;
+let torchTrack = null, torchOn = false;
 const VIDEO_CONSTRAINTS = {facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}};
 
 const CLAW_SVG = '<svg viewBox="0 0 100 100"><path d="M22 8 L40 8 L30 92 L12 92 Z M44 8 L62 8 L52 92 L34 92 Z M66 8 L84 8 L74 92 L56 92 Z" fill="#a6ff00"/></svg>';
@@ -568,6 +571,35 @@ function dismissLookup(){
   document.getElementById("lookupCard").style.display = "none";
 }
 
+// ---------- TORCIA (solo se il browser la espone: Chrome Android si', Firefox spesso no) ----------
+function setupTorch(){
+  const btn = document.getElementById("torchBtn");
+  torchTrack = null;
+  torchOn = false;
+  btn.style.display = "none";
+  btn.textContent = "🔦 Torcia";
+  if(!scanStream) return;
+  const track = scanStream.getVideoTracks()[0];
+  if(!track) return;
+  let caps = {};
+  try{ caps = track.getCapabilities ? track.getCapabilities() : {}; }catch(e){}
+  if(caps.torch){
+    torchTrack = track;
+    btn.style.display = "block";
+  }
+}
+async function toggleTorch(){
+  if(!torchTrack){ toast("Torcia non supportata da questo browser"); return; }
+  torchOn = !torchOn;
+  try{
+    await torchTrack.applyConstraints({advanced:[{torch:torchOn}]});
+    document.getElementById("torchBtn").textContent = torchOn ? "🔦 Torcia ON" : "🔦 Torcia";
+  }catch(e){
+    torchOn = false;
+    toast("Torcia non disponibile: " + e.message);
+  }
+}
+
 // ---------- SCANNER BARCODE ----------
 function cameraBlocked(status, hint, manualBtn, err){
   const name = (err && err.name) || "";
@@ -604,6 +636,7 @@ async function testCamera(){
     scanStream = s;
     video.srcObject = s;
     await video.play();
+    setupTorch();
     status.firstChild.textContent = "✅ CAMERA OK ";
     hint.textContent = "Permesso e camera funzionano. Se vedi il video qui sopra, il problema sarebbe nel lettore barcode.";
   }catch(err){
@@ -635,6 +668,7 @@ async function switchCamera(){
     const video = document.getElementById("camVideo");
     video.srcObject = s;
     await video.play();
+    setupTorch();
     if(zxReader){
       // riavvia il lettore ZXing sul nuovo stream
       try{ zxReader.reset(); }catch(e){}
@@ -672,6 +706,7 @@ async function openScanner(){
     video.srcObject = scanStream;
     await video.play();
     refreshCameraList();
+    setupTorch();
   }catch(err){
     cameraBlocked(status, hint, manualBtn, err);
     return;
@@ -755,6 +790,9 @@ function closeScanner(){
   document.getElementById("scanFrame").classList.remove("hit");
   document.getElementById("testCamBtn").style.display = "block";
   document.getElementById("switchCamBtn").style.display = "block";
+  document.getElementById("torchBtn").style.display = "none";
+  torchTrack = null;
+  torchOn = false;
   pendingCode = null;
   scanBusy = false;
 }
@@ -798,6 +836,15 @@ if(window.visualViewport){
   window.visualViewport.addEventListener("scroll", schedulePinNav);
 }
 schedulePinNav();
+
+// ---------- PWA: service worker + stato rete ----------
+if("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")){
+  window.addEventListener("load", ()=>{
+    navigator.serviceWorker.register("/sw.js").catch(e=>console.warn("Service worker non registrato:", e));
+  });
+}
+window.addEventListener("offline", ()=>toast("Sei offline: collezione in sola lettura"));
+window.addEventListener("online", ()=>toast("Di nuovo online"));
 
 loadCans();
 </script>
