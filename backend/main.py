@@ -5,12 +5,15 @@ Il frontend definitivo arriva nella fase 3 (vedi docs/ROADMAP.md, solo locale).
 """
 import io
 import json
+import os
 import urllib.request
 import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
+from cryptography import x509
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -19,7 +22,9 @@ from PIL import Image
 from db import FOTO_DIR, get_db
 
 BASE_DIR = Path(__file__).resolve().parent
-FRONTEND_DIR = BASE_DIR.parent / "frontend"
+ROOT_DIR = BASE_DIR.parent
+FRONTEND_DIR = ROOT_DIR / "frontend"
+CERT_FILE = Path(os.environ.get("CERT_FILE", str(ROOT_DIR / "certs" / "server.pem")))
 
 FOTO_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -124,6 +129,27 @@ def find_can(conn, can_id: int):
 @app.get("/api/health")
 def health():
     return {"status": "ok", "service": "monster-vault"}
+
+
+@app.get("/api/cert-info")
+def cert_info():
+    """Scadenza del certificato HTTPS in uso, per il banner di avviso nel frontend."""
+    if not CERT_FILE.exists():
+        return {"available": False}
+    try:
+        cert = x509.load_pem_x509_certificate(CERT_FILE.read_bytes())
+        expires = getattr(cert, "not_valid_after_utc", None)
+        if expires is None:  # cryptography < 42
+            expires = cert.not_valid_after.replace(tzinfo=timezone.utc)
+        days = (expires - datetime.now(timezone.utc)).days
+        return {
+            "available": True,
+            "not_after": expires.date().isoformat(),
+            "days_left": days,
+            "expiring_soon": days <= 30,
+        }
+    except Exception as e:
+        return {"available": False, "error": str(e)}
 
 
 @app.get("/api/cans")

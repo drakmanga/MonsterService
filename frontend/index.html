@@ -178,6 +178,15 @@
   .view{display:none}
   .view.active{display:block}
 
+  /* ---------- BANNER SCADENZA CERTIFICATO ---------- */
+  #certBanner{display:none; align-items:center; justify-content:center; gap:10px; flex:none;
+    background:#ffb03a; color:#060806; padding:10px 16px; text-align:center;
+    font-family:var(--font); font-style:italic; font-size:12px; letter-spacing:1px; line-height:1.6}
+  #certBanner.critical{background:var(--red); color:#fff}
+  #certBanner code{font-family:ui-monospace,Menlo,monospace; font-size:11px; background:rgba(0,0,0,.15); padding:2px 6px}
+  #certBanner button{background:none; border:1px solid currentColor; color:inherit; border-radius:6px;
+    cursor:pointer; font-family:var(--font); font-size:12px; padding:2px 8px; flex:none}
+
   /* ---------- DESKTOP: nav flottante e dettaglio come finestra centrata ---------- */
   @media(min-width:800px){
     nav{align-self:center; width:min(520px,96vw); margin:0 auto 14px;
@@ -201,6 +210,8 @@
   <div class="stats"><b id="statCount">0</b>LATTINE</div>
   <button onclick="debugInfo()" title="Diagnosi" style="background:var(--card);color:var(--neon);border:1px solid var(--line);border-radius:8px;width:34px;height:34px;font-size:16px;cursor:pointer;flex:none">🔧</button>
 </header>
+
+<div id="certBanner" role="alert"></div>
 
 <!-- VISTA COLLEZIONE -->
 <main id="main">
@@ -312,6 +323,9 @@ function debugInfo(){
     "mediaDevices/getUserMedia: " + !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
     "BarcodeDetector nativo: " + ("BarcodeDetector" in window),
     "Libreria ZXing: " + (typeof ZXing !== "undefined" ? "presente" : "ASSENTE"),
+    "Certificato HTTPS: " + (lastCertInfo && lastCertInfo.available
+      ? lastCertInfo.not_after + " (tra " + lastCertInfo.days_left + " giorni)"
+      : "non disponibile"),
     "Errori catturati: " + (window.__errs.length ? "\n- " + window.__errs.join("\n- ") : "nessuno")
   ];
   let box = document.getElementById("debugBox");
@@ -336,6 +350,7 @@ let videoDevices = [], camIndex = 0;
 let pendingPhotoUrl = "", currentLookup = null;
 let scanTimeout = null;
 let torchTrack = null, torchOn = false;
+let lastCertInfo = null;
 const VIDEO_CONSTRAINTS = {facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}};
 
 const CLAW_SVG = '<svg viewBox="0 0 100 100"><path d="M22 8 L40 8 L30 92 L12 92 Z M44 8 L62 8 L52 92 L34 92 Z M66 8 L84 8 L74 92 L56 92 Z" fill="#a6ff00"/></svg>';
@@ -803,6 +818,27 @@ function manualBarcode(){
 }
 
 // ---------- AVVIO ----------
+// ---------- AVVISO SCADENZA CERTIFICATO ----------
+async function checkCert(){
+  try{
+    const info = await api("/api/cert-info");
+    lastCertInfo = info;
+    if(!info.available || !info.expiring_soon) return;
+    if(sessionStorage.getItem("certBannerDismissed") === info.not_after) return;
+    const b = document.getElementById("certBanner");
+    const scaduto = info.days_left < 0;
+    b.classList.toggle("critical", scaduto);
+    b.innerHTML = `⚠️ Certificato ${scaduto ? "SCADUTO" : "in scadenza tra " + info.days_left + " giorni"}
+      (${esc(info.not_after)}) — rinnova con <code>bash docs/rinnova-certificato.sh</code>
+      <button onclick="dismissCertBanner('${esc(info.not_after)}')">✕</button>`;
+    b.style.display = "flex";
+  }catch(e){ /* endpoint non disponibile: nessun avviso */ }
+}
+function dismissCertBanner(notAfter){
+  sessionStorage.setItem("certBannerDismissed", notAfter);
+  document.getElementById("certBanner").style.display = "none";
+}
+
 // ---------- NAV: resta in fondo FISICO anche con la tastiera aperta ----------
 // Obiettivo: la tastiera copre la nav mentre scrivi, non la fa salire.
 // Su browser che ridimensionano il viewport con la tastiera, la spingiamo
@@ -846,6 +882,7 @@ if("serviceWorker" in navigator && (location.protocol === "https:" || location.h
 window.addEventListener("offline", ()=>toast("Sei offline: collezione in sola lettura"));
 window.addEventListener("online", ()=>toast("Di nuovo online"));
 
+checkCert();
 loadCans();
 </script>
 </body>
