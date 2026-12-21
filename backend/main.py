@@ -181,6 +181,18 @@ def get_by_barcode(code: str):
     return row_to_dict(row)
 
 
+@app.get("/api/cans/barcode/{code}/matches")
+def get_matches_by_barcode(code: str):
+    """Tutte le lattine con lo stesso barcode; array vuoto se non ce ne sono."""
+    conn = get_db()
+    rows = conn.execute(
+        "SELECT * FROM cans WHERE barcode = ? ORDER BY created_at, id",
+        (code.strip(),),
+    ).fetchall()
+    conn.close()
+    return [row_to_dict(row) for row in rows]
+
+
 @app.get("/api/lookup/{code}")
 def lookup_product(code: str):
     """Info prodotto da Open Food Facts, con cache SQLite per non ripetere le richieste."""

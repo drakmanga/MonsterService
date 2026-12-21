@@ -9,6 +9,7 @@ Applicazione web leggera e mobile-first per gestire una collezione personale di 
 ## Funzionalità
 
 - Acquisizione del barcode tramite la fotocamera del dispositivo.
+- Scelta tra più lattine con lo stesso barcode e aggiunta di ulteriori varianti.
 - Apertura automatica della scheda se il barcode è già presente nella collezione.
 - Predisposizione del form di inserimento con barcode già compilato per i nuovi prodotti.
 - Ricerca per nome, linea, descrizione o barcode.
@@ -72,7 +73,7 @@ I browser consentono l'uso della fotocamera soltanto in **HTTPS** oppure in `loc
 | `POST` | `/api/cans` | Inserimento di una lattina con eventuale fotografia |
 | `PUT` | `/api/cans/{id}` | Aggiornamento di una lattina |
 | `DELETE` | `/api/cans/{id}` | Eliminazione di una lattina |
-| `GET` | `/api/cans/barcode/{code}` | Ricerca nel database locale tramite barcode |
+| `GET` | `/api/cans/barcode/{code}/matches` | Tutte le lattine con quel barcode, inclusi i duplicati |
 | `GET` | `/api/lookup/{code}` | Informazioni da Open Food Facts con cache locale |
 | `GET` | `/api/cert-info` | Scadenza del certificato HTTPS |
 

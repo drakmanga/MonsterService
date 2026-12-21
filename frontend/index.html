@@ -115,6 +115,24 @@
   .btn.ghost{background:var(--card); color:var(--text); border:1px solid var(--line)}
   .btn.danger{background:transparent; color:var(--red); border:1px solid var(--red); flex:0 0 64px}
 
+  /* ---------- CORRISPONDENZE BARCODE ---------- */
+  .match-list{display:flex; flex-direction:column; gap:10px; margin-top:16px}
+  .match-item{display:flex; align-items:center; gap:12px; width:100%; padding:10px; text-align:left;
+    background:var(--card); color:var(--text); border:1px solid var(--line); border-left:3px solid var(--neon-dim);
+    cursor:pointer; font-family:-apple-system,"Segoe UI",Roboto,sans-serif}
+  .match-item:active{transform:scale(.98); border-left-color:var(--neon)}
+  .match-photo{width:64px; height:80px; flex:0 0 64px; display:flex; align-items:center; justify-content:center;
+    overflow:hidden; background:#0a0d0a; border:1px solid var(--line)}
+  .match-photo img{width:100%; height:100%; object-fit:cover}
+  .match-photo svg{width:32px; height:32px; opacity:.25}
+  .match-copy{flex:1; min-width:0; display:flex; flex-direction:column; gap:5px}
+  .match-copy b{font-family:var(--font); font-style:italic; font-size:14px; line-height:1.25;
+    text-transform:uppercase; overflow-wrap:anywhere}
+  .match-copy span{color:var(--neon); font-size:11px; letter-spacing:1px; text-transform:uppercase}
+  .match-copy small{color:var(--muted); font-size:12px; line-height:1.45; overflow-wrap:anywhere}
+  .match-open{flex:none; color:var(--neon); font-family:var(--font); font-size:10px;
+    letter-spacing:1px; text-transform:uppercase}
+
   /* ---------- FORM ---------- */
   form{padding:6px 16px; max-width:680px; margin:0 auto}
   form h2{font-size:22px; font-style:italic; text-transform:uppercase; transform:skewX(-8deg); margin:14px 0 4px}
@@ -280,7 +298,7 @@
   <div class="scan-ui">
     <div class="scan-frame" id="scanFrame"><i></i><i></i><i></i><i></i><div class="laser"></div></div>
     <div id="scanStatus">Inquadra il barcode
-      <small id="scanHint">Automatico: se la lattina c'è apro la sua scheda, altrimenti il form per aggiungerla.</small>
+      <small id="scanHint">Automatico: una lattina la apro subito, più corrispondenze te le mostro, altrimenti puoi aggiungerla.</small>
     </div>
     <div class="row">
       <button class="btn ghost" id="manualBtn" style="display:none" onclick="manualBarcode()">Inserisci a mano</button>
@@ -348,6 +366,7 @@ let scanStream = null, scanTimer = null, zxReader = null, scanBusy = false, pend
 let videoDevices = [], camIndex = 0;
 let pendingPhotoUrl = "", currentLookup = null;
 let scanTimeout = null;
+let matchBarcode = "";
 let torchTrack = null, torchOn = false;
 let lastCertInfo = null;
 const VIDEO_CONSTRAINTS = {facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}};
@@ -435,6 +454,39 @@ function openDetail(id){
 function closeSheet(){
   document.getElementById("overlay").classList.remove("open");
   document.getElementById("sheet").classList.remove("open");
+}
+function openBarcodeMatches(matches, code){
+  matchBarcode = code;
+  document.getElementById("sheetContent").innerHTML = `
+    <div class="sub">Barcode ${esc(code)}</div>
+    <h2>Ci sono queste</h2>
+    <p class="desc">Ho trovato ${matches.length} lattine con questo codice. Scegli quale aprire.</p>
+    <div class="match-list">
+      ${matches.map(c=>`
+        <button type="button" class="match-item" onclick="openDetail(${c.id})">
+          <span class="match-photo">${c.photo_url ? `<img src="${esc(c.photo_url)}" alt="">` : CLAW_SVG}</span>
+          <span class="match-copy">
+            <b>${esc(c.name)}</b>
+            <span>${esc(c.line)}</span>
+            ${c.description ? `<small>${esc(c.description)}</small>` : ""}
+          </span>
+          <span class="match-open">Apri</span>
+        </button>`).join("")}
+    </div>
+    <div class="row">
+      <button class="btn primary" onclick="addAnotherMatch()">+ Aggiungi un'altra</button>
+    </div>
+    <div class="row"><button class="btn ghost" onclick="closeSheet()">Chiudi</button></div>`;
+  document.getElementById("overlay").classList.add("open");
+  document.getElementById("sheet").classList.add("open");
+}
+function addAnotherMatch(){
+  const code = matchBarcode;
+  closeSheet();
+  openForm();
+  document.getElementById("fBarcode").value = code;
+  toast("Aggiungi un'altra lattina con lo stesso barcode");
+  lookupBarcode(code);
 }
 async function removeCan(id){
   if(!confirm("Eliminare questa lattina dalla collezione?")) return;
@@ -708,7 +760,7 @@ async function openScanner(){
   document.getElementById("testCamBtn").style.display = "block";
   document.getElementById("switchCamBtn").style.display = "block";
   hint.style.color = "";
-  hint.textContent = "Automatico: se la lattina c'è apro la sua scheda, altrimenti il form per aggiungerla.";
+  hint.textContent = "Automatico: una lattina la apro subito, più corrispondenze te le mostro, altrimenti puoi aggiungerla.";
   status.firstChild.textContent = "Inquadra il barcode ";
 
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
@@ -778,19 +830,23 @@ async function processScannedCode(){
   if(!code) return;
   closeScanner();
   try{
-    const found = await api("/api/cans/barcode/" + encodeURIComponent(code));
-    await loadCans();
-    switchView("collection");
-    openDetail(found.id);
-  }catch(err){
-    if(err.status === 404){
+    const matches = await api("/api/cans/barcode/" + encodeURIComponent(code) + "/matches");
+    if(matches.length === 0){
       openForm();
       document.getElementById("fBarcode").value = code;
       toast("Barcode non in collezione: aggiungila!");
       lookupBarcode(code);
-    }else{
-      toast("Errore: " + err.message);
+      return;
     }
+    await loadCans();
+    switchView("collection");
+    if(matches.length === 1){
+      openDetail(matches[0].id);
+    }else{
+      openBarcodeMatches(matches, code);
+    }
+  }catch(err){
+    toast("Errore: " + err.message);
   }
 }
 
